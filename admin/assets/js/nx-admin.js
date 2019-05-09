@@ -2,35 +2,7 @@
 	'use strict';
 
 	/**
-	 * All of the code for your admin-facing JavaScript source
-	 * should reside in this file.
-	 *
-	 * Note: It has been assumed you will write jQuery code here, so the
-	 * $ function reference has been prepared for usage within the scope
-	 * of this function.
-	 *
-	 * This enables you to define handlers, for when the DOM is ready:
-	 *
-	 * $(function() {
-	 *
-	 * });
-	 *
-	 * When the window is loaded:
-	 *
-	 * $( window ).load(function() {
-	 *
-	 * });
-	 *
-	 * ...and/or other possibilities.
-	 *
-	 * Ideally, it is not considered best practise to attach more than a
-	 * single DOM-ready or window-load handler for a particular page.
-	 * Although scripts in the WordPress core, Plugins and Themes may be
-	 * practising this, we should strive to set a better example in our own work.
-	 */
-
-	/**
-	 * TODO: NEW STYLE OF CODE
+	 * NotificationX Admin JS
 	 */
 
 	$.notificationx = $.notificationx || {};
@@ -81,6 +53,8 @@
 	};
 
 	$.notificationx.bindEvents = function(){
+		$('#nx_meta_show_on').trigger('change');
+
 		$('body').on('click', '.nx-single-theme-wrapper', function(){
 			$.notificationx.selectTheme( this )
 		});
@@ -97,7 +71,7 @@
 		$('body').delegate( '.nx-group-field .nx-group-clone', 'click', function() {
 			$.notificationx.cloneGroup(this);
 		} );
-		$('body').delegate( '.nx-group-field .nx-group-remove', 'click', function() {
+		$('body').on( 'click', '.nx-group-field .nx-group-remove', function() {
 			$.notificationx.removeGroup(this);
 		});
 
@@ -126,6 +100,14 @@
 
 		$('body').delegate( '.nx-opt-alert', 'click', function( e ) {
 			$.notificationx.fieldAlert( this );
+		} );
+
+		/**
+		 * Reset Section Settings
+		 */
+		$('body').delegate( '.nx-section-reset', 'click', function( e ) {
+			e.preventDefault();
+			$.notificationx.resetSection( this );
 		} );
 	};
 	/**
@@ -251,9 +233,13 @@
                     lastGroup   = $this.find('.nx-group-field:last'),
                     clone       = $( $this.find('.nx-group-template').html() ),
                     groupId     = parseInt( lastGroup.data('id') ),
-                    nextGroupId = groupId + 1,
-                    title       = clone.data('group-title');
-
+                    nextGroupId = 1,
+					title       = clone.data('group-title');
+					
+				if( ! isNaN( groupId ) ) {
+					nextGroupId = groupId + 1;
+				}
+			
                 groups.each(function() {
                     $(this).removeClass('open');
                 });
@@ -280,7 +266,9 @@
                     $(this).attr('id', nextFieldId);
                 });
 
-                clone.insertBefore( $( this ) );
+				clone.insertBefore( $( this ) );
+				
+				$.notificationx.resetFieldIds( $('.nx-group-field') );
             });
 
         });
@@ -332,6 +320,7 @@
 	$.notificationx.toggle = function( array, func, prefix, suffix ) {
 		var i = 0;
 		suffix = 'undefined' == typeof suffix ? '' : suffix;
+
 		if(typeof array !== 'undefined') {
 			for( ; i < array.length; i++) {
 				$(prefix + array[i] + suffix)[func]();
@@ -362,23 +351,23 @@
 			var currentTheme = current.parents('.nx-theme-control-wrapper').data('name');
 			value = $( '#' + currentTheme ).val();
 		}
+
 		
-		if ( ! notificationx.toggleFields.hasOwnProperty( id ) ) {
-			return;
-		}
-
-		var canShow = notificationx.toggleFields[id].hasOwnProperty( value );
-		if( notificationx.toggleFields.hasOwnProperty( id ) ) {
-			$.each(notificationx.toggleFields[id], function( key, array ){
-				$.notificationx.toggle(array.fields, 'hide', '#nx-meta-', '', id);
-				$.notificationx.toggle(array.sections, 'hide', '#nx-meta-section-', '', id);
-			})
-
-		}
-
-		if( canShow ) {
-			$.notificationx.toggle(notificationx.toggleFields[id][value].fields, 'show', '#nx-meta-', '', id);
-			$.notificationx.toggle(notificationx.toggleFields[id][value].sections, 'show', '#nx-meta-section-', '', id);
+		if ( notificationx.toggleFields.hasOwnProperty( id ) ) {
+			// return;
+			var canShow = notificationx.toggleFields[id].hasOwnProperty( value );
+			if( notificationx.toggleFields.hasOwnProperty( id ) ) {
+				$.each(notificationx.toggleFields[id], function( key, array ){
+					$.notificationx.toggle(array.fields, 'hide', '#nx-meta-', '', id);
+					$.notificationx.toggle(array.sections, 'hide', '#nx-meta-section-', '', id);
+				})
+	
+			}
+	
+			if( canShow ) {
+				$.notificationx.toggle(notificationx.toggleFields[id][value].fields, 'show', '#nx-meta-', '', id);
+				$.notificationx.toggle(notificationx.toggleFields[id][value].sections, 'show', '#nx-meta-section-', '', id);
+			}
 		}
 
 		if( notificationx.hideFields.hasOwnProperty( id ) ) {
@@ -415,8 +404,9 @@
 	};
 
 	$.notificationx.removeGroup = function( button ){
-		var groupId = $(button).parents('.nx-group-field').data('id'),
-			group   = $(button).parents('.nx-group-field[data-id="'+groupId+'"]');
+		var groupId = $(button).parents('.nx-group-field').attr('data-id'),
+			group   = $(button).parents('.nx-group-field[data-id="'+groupId+'"]'),
+			parent  = group.parent();
 
 		group.fadeOut({
 			duration: 300,
@@ -424,51 +414,65 @@
 				$(this).remove();
 			}
 		});
+
+		$.notificationx.resetFieldIds( parent.find('.nx-group-field') );
 	};
 
 	$.notificationx.cloneGroup = function( button ){
-		var groupId = $(button).parents('.nx-group-field').data('id'),
+		var groupId = $(button).parents('.nx-group-field').attr('data-id'),
 			group   = $(button).parents('.nx-group-field[data-id="'+groupId+'"]'),
 			clone   = $( group.clone() ),
 			lastGroup   = $( button ).parents('.nx-group-fields-wrapper').find('.nx-group-field:last'),
 			parent  = group.parent(),
 			nextGroupID = $( lastGroup ).data('id') + 1;
+			
+		group.removeClass('open');
 
 		clone.attr('data-id', nextGroupID);
-		clone.insertAfter(group);
+		clone.insertAfter( group );
 		$.notificationx.resetFieldIds( parent.find('.nx-group-field') );
 	};
 
 	$.notificationx.resetFieldIds = function( groups ){
-		var groupID = 1;
-				
-		groups.each(function() {
-			var group       = $(this),
-				fieldName   = group.data('field-name'),
-				fieldId     = 'nx-' + fieldName,
-				groupInfo   = group.find('.nx-group-field-info').data('info'),
-				subFields   = groupInfo.group_sub_fields;
+		if( groups.length <= 0 ) {
+			return;
+		}
+		var groupID = 0;
 
-			group.data('id', groupID);
+		groups.map(function( iterator, item ){
 
-			subFields.forEach(function( item ){
-				var table_row = group.find('tr.nx-field[id="nx-' + item.field_name + '"]');
+			var item = $(item),
+				fieldName = item.data('field-name'),
+				groupInfo = item.find( '.nx-group-field-info' ).data('info'),
+				subFields = groupInfo.group_sub_fields;
 
-				table_row.find('[name*="'+item.field_name+'"]').each(function(){
-					var name = $(this).attr('name'),
-						prefix  = name.split(item.field_name)[0],
-						suffix  = '';
+			item.attr('data-id', groupID);
 
-					if ( undefined === prefix ) {
-						prefix = '';
-					}
-					
-					name = name.replace( name, prefix + fieldName + '[' + groupID + '][' + item.original_name + ']' + suffix );
-					$(this).attr('name', name).attr('id', name);
-				});
+			var table_row = item.find('tr.nx-field');
+			
+			table_row.each(function( i, child ){
 
-				group.find('tr.nx-field[id="nx-' + item.field_name + '"]').attr('id', fieldId + '[' + groupID + '][' + item.original_name + ']');
+				var child = $( $( child )[0] ),
+					childInput = child.find( '[name*="nx_meta_'+fieldName+'"]' ),
+					key = childInput.attr('data-key'),
+					subKey = subFields[i].original_name,
+					dataID = fieldName + "["+ groupID + "][" + subKey + "]",
+					idName = 'nx-meta-' + dataID,
+					inputName = 'nx_meta_' + dataID;
+
+				child.attr( 'data-id', dataID );
+				child.attr( 'id', idName );
+
+				childInput.attr('id', inputName);
+				childInput.attr('name', inputName);
+				childInput.attr('data-key', dataID);
+
+				// if( childInput.length > 1 ) {
+				// 	childInput.each(function(i, subInput){
+				// 	});
+				// }
 			});
+
 			groupID++;
 		});
 	}
@@ -544,6 +548,29 @@
 		});
 	};
 
+	$.notificationx.resetSection = function( button ){
+		var button = $( button ),
+			parent = button.parents('.nx-meta-section'),
+			fields = parent.find('.nx-meta-field'), updateFields = [];
+		
+		window.fieldsss = fields;
+		fields.map(function(iterator, item){ 
+			var item = $( item ),
+				default_value = item.data( 'default' );
+
+			item.val( default_value );
+
+			if( item.hasClass('wp-color-picker') ) {
+				item.parents('.wp-picker-container').find('.wp-color-result').removeAttr('style')
+			}
+			if( item[0].id == 'nx_meta_border' ){
+				item.trigger('click');
+			} else {
+				item.trigger('change');
+			}
+		});
+	};
+
 	$.notificationx.settingsTab = function( button ){
 		var button = $(button),
 			tabToGo = button.data('tab');
@@ -592,10 +619,10 @@
 		var type = $('#nx_meta_display_type').val();
 		if( type == 'conversions' ) {
 			var from = $('#nx_meta_conversion_from').val();
-			$('#nx_meta_notx_url').val('product_page').trigger('change');
+			$('#nx_meta_conversion_url').val('product_page').trigger('change');
 		}
 		if( type == 'comments' ) {
-			$('#nx_meta_notx_url').val('comment_url').trigger('change');
+			$('#nx_meta_comments_url').val('comment_url').trigger('change');
 		}
 	}
 

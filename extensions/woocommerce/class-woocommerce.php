@@ -19,11 +19,14 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
     public function __construct() {
         parent::__construct();
         $this->notifications = $this->get_notifications( $this->type );
+
+        add_filter( 'nx_notification_link', array( $this, 'notification_link' ), 10, 2 );
     }
     /**
      * Main Screen Hooks
      */
     public function init_hooks(){
+        add_filter( 'nx_show_image_options', array( $this, 'image_options' ) );
         add_filter( 'nx_metabox_tabs', array( $this, 'add_fields' ) );
         add_filter( 'nx_display_types_hide_data', array( $this, 'hide_fields' ) );
         add_filter( 'nx_conversion_from', array( $this, 'toggle_fields' ) );
@@ -37,6 +40,29 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
         add_filter( 'nx_builder_tabs', array( $this, 'builder_toggle_fields' ) );
     }
 
+    public function notification_link( $link, $settings ){
+        if( $settings->display_type === 'conversions' && $settings->conversion_url === 'none' ) {
+            return '';
+        }
+
+        return $link;
+    }
+
+    /**
+     * Image Options
+     *
+     * @param array $options
+     * @return void
+     */
+    public function image_options( $options ){
+        if( class_exists( 'WooCommerce' ) ) {
+            $new = array(
+                'product_image' => __('Product Image' , 'notificationx')
+            );
+            return array_merge( $new, $options );
+        }
+        return $options;
+    }
     /**
      * Needed Fields
      */
@@ -164,8 +190,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
      */
     public function toggle_fields( $options ) {
         $fields = array_keys( $this->init_fields() );
-        $fields = array_merge( [ 'show_product_image' ], $fields );
-
+        $fields = array_merge( [ 'show_notification_image' ], $fields );
 
         $options['dependency'][ $this->type ]['fields'] = array_merge( $fields, $options['dependency'][ $this->type ]['fields']);
         $options['dependency'][ $this->type ]['sections'] = array_merge( [ 'image' ], $options['dependency'][ $this->type ]['sections']);
@@ -197,7 +222,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
         }
         if( $this->type === $type ) {
             if( ! is_null( $orders = $this->get_orders( $data ) ) ) {
-                $this->save( $this->type, $orders );
+                $this->update_notifications( $this->type, $orders );
             }
         }
     }
@@ -207,22 +232,29 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
         $items = $order->get_items();
         $status = [ 'on-hold', 'cancelled', 'refunded', 'failed', 'pending' ];
         $done = [ 'completed', 'processing' ];
+
+
+
         if( in_array( $from, $done ) && in_array( $to, $status ) ) {
             foreach( $items as $item ) {
-                if( ! isset( $this->notifications[ $id . '-' . $item->get_id() ] ) ) continue;
-                unset( $this->notifications[ $id . '-' . $item->get_id() ] );
+                $key = $id . '-' . $item->get_id();
+                if( ! isset( $this->notifications[ $key ] ) ) continue;
+                unset( $this->notifications[ $key ] );
             }
-            $this->save( $this->type, $this->notifications );
+            $this->update_notifications( $this->type, $this->notifications );
         }
 
         if( in_array( $from, $status ) && in_array( $to, $done ) ) {
             $orders = [];
 
             foreach( $items as $item ) {
-                if( isset( $this->notifications[ $id . '-' . $item->get_id() ] ) ) continue;
-                $this->notifications[ $id . '-' . $item->get_id() ] = $this->ordered_product( $item->get_id(), $item, $order );
+                $key = $id . '-' . $item->get_id();
+                if( isset( $this->notifications[ $key ] ) ) continue;
+                $single_notification = $this->ordered_product( $item->get_id(), $item, $order );
+                if( ! empty( $single_notification ) ) {
+                    $this->save( $this->type, $single_notification, $key );
+                }
             }
-            $this->save( $this->type, $this->notifications );
         }
 
         return;
@@ -259,16 +291,13 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
      * @param int $order_id
      * @return void
      */
-    public function save_new_orders( $item_id,  $item,  $order_id ){   
-        
-        if( count( $this->notifications ) === $this->cache_limit ) {
-            $sorted_data = NotificationX_Helper::sorter( $this->notifications, 'timestamp' );
-            array_pop( $sorted_data );
-            $this->notifications = $sorted_data;
+    public function save_new_orders( $item_id,  $item,  $order_id ){    
+        $single_notification = $this->ordered_product( $item_id, $item, $order_id );
+
+        if( ! empty( $single_notification ) ) {
+            $key = $order_id . '-' . $item_id;
+            $this->save( $this->type, $single_notification, $key );
         }
-      
-        $this->notifications[ $order_id . '-' . $item_id ] = $this->ordered_product( $item_id, $item, $order_id );
-        $this->save( $this->type, $this->notifications );
     }
     /**
      * This function is responsible for making ready the orders data.
@@ -320,10 +349,12 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
             return array(
                 'name' => $main_user->first_name . ' ' . substr($main_user->last_name, 0, 1),
                 'user_id' => $user->ID,
+                'email' => $order->user_email,
             );
         }
         return array(
             'name' => $order->get_billing_first_name() . ' ' . substr($order->get_billing_last_name(), 0, 1),
+            'email' => $order->get_billing_email(),
         );
     }
     /**

@@ -14,6 +14,7 @@ a.notificationx-link {
     width: 100%;
     height: 100%;
     outline: none;
+    /* z-index: 999; */
 }
 .nx-notification.nx-bottom_right {
     right: 30px;
@@ -97,6 +98,7 @@ span.notificationx-close > svg {
 
 .notificationx-content {
     float: left;
+    min-width: 200px;
 }
 .notificationx-content > span {
     display: block;
@@ -196,6 +198,12 @@ a.nx-bar-button:hover {
     position: absolute;
     left: 0;
 }
+
+.nx-sticky-bar {
+    position: fixed;
+    width: 100%;
+}
+
 
 /*
     NotificationX CountDown CSS

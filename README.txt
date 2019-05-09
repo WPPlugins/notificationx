@@ -3,9 +3,9 @@ Contributors: wpdevteam, re_enter_rupok, Asif2BD, priyomukul
 Donate link: http://notificationx.com
 Tags: notification, fomo, notifier, fomo notification, sales notification, social proof, live sales feed, recent sales notification, woocommerce sales, recent purchase, popups, boost sales, 
 Requires at least: 4.0
-Tested up to: 5.1
+Tested up to: 5.2
 Requires PHP: 5.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv3
 License URI: https://opensource.org/licenses/GPL-3.0
 
@@ -92,6 +92,12 @@ Yes. Your data is legally safe and we guarantee to not make use of your data und
 
 
 == Changelog ==
+
+= 1.0.2 - 08/05/2019 =
+
+- IE issue fixed ( Scripts Updated )
+- Cache Issue Fixed
+- Few bugfix and improvements
 
 = 1.0.1 - 10/04/2019 =
 

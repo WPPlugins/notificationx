@@ -34,7 +34,7 @@ function notificationx_metabox_args(){
                             'conversion_from'  => apply_filters('nx_conversion_from', array(
                                 'type'     => 'select',
                                 'label'    => __('From' , 'notificationx'),
-                                'default'  => 'custom',
+                                'default'  => 'woocommerce',
                                 'options'  => NotificationX_Helper::conversion_from(),
                                 'priority' => 60,
                                 'dependency' => array(
@@ -78,12 +78,12 @@ function notificationx_metabox_args(){
                                 'type'  => 'checkbox',
                                 'dependency'  => [
                                     1 => [
-                                        'fields' => ['countdown_text', 'countdown_start_date', 'countdown_end_date', 'close_forever']
+                                        'fields' => ['countdown_text', 'countdown_start_date', 'countdown_end_date']
                                     ]
                                 ],
                                 'hide' => array(
                                     0 => [
-                                        'fields' => ['countdown_text', 'countdown_start_date', 'countdown_end_date', 'close_forever']
+                                        'fields' => ['countdown_text', 'countdown_start_date', 'countdown_end_date']
                                     ]
                                 )
                             ),
@@ -108,15 +108,29 @@ function notificationx_metabox_args(){
                     'link_options' => array(
                         'title' => __('Link Options', 'notificationx'),
                         'fields' => array(
-                            'notx_url' => array(
+                            'comments_url' => array(
                                 'label' => __('Link Type', 'notificationx'),
                                 'type'  => 'select',
                                 'priority'	=> 10,
                                 'default'	=> 'none',
-                                'options'	=> apply_filters('nx_link_options', array(
+                                'options'	=> apply_filters('nx_comment_link_options', array(
+                                    'none'             => __('None', 'notificationx'),
+                                    'comment_url'      => __( 'Comment URL', 'notificationx' ),
+                                )),
+                            ),
+                        )
+                    ),
+                    'conversion_link_options' => array(
+                        'title' => __('Link Options', 'notificationx'),
+                        'fields' => array(
+                            'conversion_url' => array(
+                                'label' => __('Link Type', 'notificationx'),
+                                'type'  => 'select',
+                                'priority'	=> 10,
+                                'default'	=> 'none',
+                                'options'	=> apply_filters('nx_conversion_link_options', array(
                                     'none'             => __('None', 'notificationx'),
                                     'product_page' => __( 'Product Page', 'notificationx' ),
-                                    'comment_url'      => __( 'Comment URL', 'notificationx' ),
                                 )),
                             ),
                         )
@@ -509,13 +523,15 @@ function notificationx_metabox_args(){
                                 'label'     => __('Default Image' , 'notificationx'),
                                 'priority'	=> 10,
                             ),
-                            'show_product_image' => array(
-                                'label'       => __( 'Show Product Image', 'notificationx' ),
-                                'priority'    => 15,
-                                'type'        => 'checkbox',
-                                'default'     => true,
-                                'description' => __( 'Show the product image in notification', 'notificationx' ),
-                            )
+                            'show_notification_image'  => array(
+                                'type'      => 'select',
+                                'label'     => __('Image' , 'notificationx'),
+                                'priority'	=> 15,
+                                'options'   => apply_filters('nx_show_image_options', array(
+                                    'gravatar'      => __('Gravatar' , 'notificationx'),
+                                    'none'          => __('None' , 'notificationx'),
+                                )),
+                            ),
                         )
                     ),
                     'visibility'        => array(

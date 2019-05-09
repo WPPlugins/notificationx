@@ -125,8 +125,8 @@ class NotificationX_Helper {
             return;
 		}
 		
-        $offset = get_option('gmt_offset'); // Time offset in seconds
-        $local_time = $time + $offset;
+        $offset = get_option('gmt_offset'); // Time offset in hours
+        $local_time = $time + ($offset * 60 * 60 ); // added offset in seconds
         $time = human_time_diff( $local_time, current_time('timestamp') );
         ob_start();
         ?>
@@ -265,7 +265,7 @@ class NotificationX_Helper {
             'sections' => [
                 'image',
                 'themes',
-                'link_options'
+                'conversion_link_options'
             ],
             'fields'   => [
                 'conversion_from',
@@ -286,15 +286,15 @@ class NotificationX_Helper {
         if( $types == 'display_types' ) {
             return apply_filters("nx_display_types_hide_data", array(
                 'comments' => array(
-                    'sections' => [ 'bar_themes', 'bar_design', 'bar_typography', 'themes', 'design', 'image_design', 'typography' ],
-                    'fields' => [ 'custom_template', 'custom_contents', 'show_custom_image', 'show_product_image', 'image_url' ]
+                    'sections' => [ 'bar_themes', 'conversion_link_options', 'bar_design', 'bar_typography', 'themes', 'design', 'image_design', 'typography' ],
+                    'fields' => [ 'custom_template', 'custom_contents', 'show_custom_image', 'show_notification_image', 'image_url' ]
                 ),
                 'press_bar' => array(
-                    'sections' => [ 'image', 'link_options', 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography', 'themes', 'design', 'image_design', 'typography' ],
+                    'sections' => [ 'image', 'link_options', 'conversion_link_options', 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography', 'themes', 'design', 'image_design', 'typography' ],
                     'fields' => [ 'custom_template', 'comments_template', 'custom_contents', 'notification_preview', 'image_url', 'conversion_size', 'conversion_position' ]
                 ),
                 'conversions' => array(
-                    'sections' => [ 'bar_themes', 'bar_design', 'bar_typography', 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography' ], 
+                    'sections' => [ 'bar_themes', 'link_options', 'bar_design', 'bar_typography', 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography' ], 
                 ),
             ));
         }
@@ -319,7 +319,7 @@ class NotificationX_Helper {
         $types = apply_filters('nx_notification_types', $types );
 
         if( $type ){
-            return $types[ $type ];
+            return isset( $types[ $type ] ) ? $types[ $type ] : '';
         }
         return $types;
     }
@@ -356,7 +356,7 @@ class NotificationX_Helper {
 
     public static function conversion_toggle(){
         return apply_filters('nx_conversion_toggle' , array(
-            'custom'        => array(
+            'custom_notification'        => array(
                 'sections' => [ 'image' ],
                 'fields' => [ 'custom_template', 'custom_contents' ]
             ),

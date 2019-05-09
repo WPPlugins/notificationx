@@ -35,10 +35,20 @@ class NotificationX_Extension {
     public static $active_items = [];
 
     public static $powered_by = null;
+
+    protected $limiter;
     /**
      * Constructor of extension for ready the settings and cache limit.
      */
     public function __construct( ){
+        $this->limiter = new NotificationX_Array();
+        $limit = intval( NotificationX_DB::get_settings( 'cache_limit' ) );
+        if( $limit <= 0 ) {
+            $limit = 100;
+        }
+        $this->limiter->setLimit( $limit );
+        $this->limiter->sortBy = 'timestamp';
+
         self::$settings      = NotificationX_DB::get_settings();
 
         if( ! empty( self::$settings ) && isset( self::$settings['cache_limit'] ) ) {
@@ -99,12 +109,31 @@ class NotificationX_Extension {
      * @param array $data - notification data to save.
      * @return boolean
      */
-    protected function save( $type = '', array $data = [] ){
+    protected function save( $type = '', $data = [], $key = '' ){
         if( empty( $type ) ) {
             return;
         }
         $notifications = NotificationX_DB::get_notifications();
-        $notifications[ $type ] = $data;
+
+        if( ! empty( $notifications[ $type ] ) ) {
+            $input = $notifications[ $type ];
+        } else {
+            $input = array();
+        }
+
+
+        $this->limiter->setValues( $input );
+        $this->limiter->append( $data, $key );
+        $notifications[ $type ] = $this->limiter->values();
+        
+        return NotificationX_DB::update_notifications( $notifications );
+    }
+
+    protected function update_notifications( $type = '', $values = array() ){
+        $notifications = NotificationX_DB::get_notifications();
+        $this->limiter->setValues( $values );
+
+        $notifications[ $type ] = $this->limiter->values();
         return NotificationX_DB::update_notifications( $notifications );
     }
     /**
@@ -141,17 +170,42 @@ class NotificationX_Extension {
         extract( $args );
         $settings->themeName = $settings->{ $themeName };
 
+        $wrapper_class = apply_filters( 'nx_frontend_wrapper_classes', array_merge( 
+            ['nx-notification'], self::get_classes( $settings ) 
+        ), $settings );
+        
+        $inner_class = apply_filters( 'nx_frontend_inner_classes', array_merge(
+            ['notificationx-inner'], self::get_classes( $settings, 'inner' )
+        ), $settings );
+
+        $content_class = apply_filters( 'nx_frontend_content_classes', array(
+            'notificationx-content'
+        ), $settings );
+        
+        $image_class = apply_filters( 'nx_frontend_image_classes', self::get_classes( $settings, 'img' ), $settings );
+
+        $frontend_classes = apply_filters( 'nx_frontend_classes', array( 
+            'wrapper' => $wrapper_class,
+            'inner' => $inner_class,
+            'content' => $content_class,
+            'image' => $image_class,
+        ), $settings );
+
         $output = '';
         $unique_id = uniqid( 'notificationx-' ); 
         $image_data = self::get_image_url( $data, $settings );
-        $output .= '<div id="'. esc_attr( $unique_id ) .'" class="nx-notification '. self::get_classes( $settings ) .'">';
-            $output .= '<div class="notificationx-inner '. self::get_classes( $settings, 'inner' ) .'">';
+        $output .= '<div id="'. esc_attr( $unique_id ) .'" class="'. implode( ' ', $frontend_classes['wrapper'] ) .'">';
+            $file = apply_filters( 'nx_frontend_before_inner', '', $settings->themeName );
+            if( ! empty( $file ) ) {
+                $output .= $file;
+            }
+            $output .= '<div class="'. implode( ' ', $frontend_classes['inner'] ) .'">';
                 if( $image_data ) :
                     $output .= '<div class="notificationx-image">';
-                        $output .= '<img class="'. self::get_classes( $settings, 'img' ) .'" src="'. $image_data['url'] .'" alt="'. esc_attr( $image_data['alt'] ) .'">';
+                        $output .= '<img class="'. implode( ' ', $frontend_classes['image'] ) .'" src="'. $image_data['url'] .'" alt="'. esc_attr( $image_data['alt'] ) .'">';
                     $output .= '</div>';
                 endif;
-                $output .= '<div class="notificationx-content">';
+                $output .= '<div class="'. implode( ' ', $frontend_classes['content'] ) .'">';
                     $output .= NotificationX_Template::get_template_ready( $settings->{ $template }, self::newData( $data ) );
                     if( $settings->close_button ) :
                         $output .= '<span class="notificationx-close"><svg width="8px" height="8px" viewBox="0 0 48 48" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><g id="Page-1" stroke="none" stroke-width="1" fill-rule="evenodd"><g id="close" fill-rule="nonzero"><path d="M28.228,23.986 L47.092,5.122 C48.264,3.951 48.264,2.051 47.092,0.88 C45.92,-0.292 44.022,-0.292 42.85,0.88 L23.986,19.744 L5.121,0.88 C3.949,-0.292 2.051,-0.292 0.879,0.88 C-0.293,2.051 -0.293,3.951 0.879,5.122 L19.744,23.986 L0.879,42.85 C-0.293,44.021 -0.293,45.921 0.879,47.092 C1.465,47.677 2.233,47.97 3,47.97 C3.767,47.97 4.535,47.677 5.121,47.091 L23.986,28.227 L42.85,47.091 C43.436,47.677 44.204,47.97 44.971,47.97 C45.738,47.97 46.506,47.677 47.092,47.091 C48.264,45.92 48.264,44.02 47.092,42.849 L28.228,23.986 Z" id="Shape"></path></g></g></svg></span>';
@@ -165,10 +219,9 @@ class NotificationX_Extension {
                 $output .= '</div>';
             $output .= '</div>';
             if( self::is_link_visible( $settings ) ) :
-                if( $settings->notx_url != 'none' ) {
-                    if( in_array( $settings->notx_url, apply_filters('nx_notification_url', array('product_page', 'comment_url')) ) ) {
-                        $output .= '<a class="notificationx-link" href="'. self::get_link( $data ) .'"></a>';
-                    }
+                $notx_link = self::get_link( $data, $settings );
+                if( ! empty( $notx_link ) ) {
+                    $output .= '<a class="notificationx-link" href="'. esc_url( $notx_link ) .'"></a>';
                 }
             endif;
         $output .= '</div>';
@@ -227,7 +280,7 @@ class NotificationX_Extension {
 
 		$classes[ 'inner' ][] = 'nx-notification-' . esc_attr( self::get_theme( $settings ) );
 
-		return implode( ' ', $classes[ $type ] );
+		return $classes[ $type ];
     }
 
     private static function get_theme( $settings ){
@@ -284,36 +337,55 @@ class NotificationX_Extension {
     protected static function get_image_url( $data = [], $settings ) {
         $image_url = $alt_title = '';
         $alt_title = isset( $data['name'] ) ? $data['name'] : $data['title'];
+
         switch( $settings->display_type ) {
             case 'comments' :
                 if( $settings->show_avatar ) {
                     $avatar = '';
-                    if( isset( $data['user_id'] ) ) {
-                        $avatar = get_avatar_url( $data['user_id'], array(
-                            'size' => '60'    
+                    if( isset( $data['email'] ) ) {
+                        $avatar = get_avatar_url( $data['email'], array(
+                            'size' => '100',
                         ));
                     }
                     $image_url = $avatar;
                 }
                 break;
             case 'conversions' :
-                if( $settings->conversion_from != 'custom' ) {
-                    if( $settings->show_product_image && has_post_thumbnail( $data['product_id'] ) ) {
-                        $product_image = wp_get_attachment_image_src( get_post_thumbnail_id( $data['product_id'] ), '_nx_notification_thumb', false );
-                        $image_url = is_array( $product_image ) ? $product_image[0] : '';
-                    }
-                }
-                if( $settings->conversion_from == 'custom' ) {
-                    if( ! empty( $data ) ) {
-                        $image_url = $alt_title = '';
-                        if( isset( $data['image'] ) && ! empty( $data['image'] ) ) {
-                            $product_image = wp_get_attachment_image_src( $data['image']['id'], '_nx_notification_thumb', false );
-                            $image_url = is_array( $product_image ) ? $product_image[0] : '';
+                switch( $settings->show_notification_image ) {
+                    case 'product_image' : 
+                        if( $settings->conversion_from != 'custom_notification' ) {
+                            if( has_post_thumbnail( $data['product_id'] ) ) {
+                                $product_image = wp_get_attachment_image_src( 
+                                    get_post_thumbnail_id( $data['product_id'] ), '_nx_notification_thumb', false 
+                                );
+                                $image_url = is_array( $product_image ) ? $product_image[0] : '';
+                            }
                         }
-                        if( isset( $data['title'] ) && ! empty( $data['title'] ) ) {
-                            $alt_title = $data['title'];
+                        if( $settings->conversion_from == 'custom_notification' ) {
+                            if( ! empty( $data ) ) {
+                                $image_url = $alt_title = '';
+                                if( isset( $data['image'] ) && ! empty( $data['image'] ) ) {
+                                    $product_image = wp_get_attachment_image_src( $data['image']['id'], '_nx_notification_thumb', false );
+                                    $image_url = is_array( $product_image ) ? $product_image[0] : '';
+                                }
+                                if( isset( $data['title'] ) && ! empty( $data['title'] ) ) {
+                                    $alt_title = $data['title'];
+                                }
+                            }
                         }
-                    }
+                        break;
+                    case 'gravatar' : 
+                        $avatar = '';
+                        if( isset( $data['email'] ) ) {
+                            $avatar = get_avatar_url( $data['email'], array(
+                                'size' => '100',
+                            ));
+                        }
+                        $image_url = $avatar;
+                        break;
+                    case 'none' : 
+                        $image_url = '';
+                        break;
                 }
                 break;
         }
@@ -321,12 +393,15 @@ class NotificationX_Extension {
         if( isset( $settings->show_default_image ) && $settings->show_default_image && $image_url == '' ) {
             $product_image = wp_get_attachment_image_src( $settings->image_url['id'], '_nx_notification_thumb', false );
             $image_url = is_array( $product_image ) ? $product_image[0] : '';
-        }       
+        }     
+        
+        do_action( 'nx_notification_image_action' );
+        $image_data = apply_filters( 'nx_notification_image', [ 'url' => $image_url, 'alt' => $alt_title ], $data, $settings );
 
-        if( $image_url ) {
-            return [ 'url' => $image_url, 'alt' => $alt_title ];
+        if( ! empty( $image_data['url'] ) ) {
+            return $image_data;
         }
-
+        
         return false;
     }
 }

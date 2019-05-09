@@ -162,7 +162,7 @@ class NotificationX_Admin {
 		);
 		wp_enqueue_script( 
 			$this->plugin_name, 
-			NOTIFICATIONX_ADMIN_URL . 'assets/js/nx-admin.js', 
+			NOTIFICATIONX_ADMIN_URL . 'assets/js/nx-admin.min.js', 
 			array( 'jquery' ), $this->version, true 
 		);
 
@@ -506,10 +506,10 @@ class NotificationX_Admin {
 		);
 			
 		$unique_id = uniqid( 'notificationx-' ); 
-		$output = '<div id="'. esc_attr( $unique_id ) .'" class="nx-notification '. NotificationX_Extension::get_classes( $settings ) .'">';
-		$output .= '<div '. NotificationX_Public::generate_preview_css( $settings ) .' class="notificationx-inner '. NotificationX_Extension::get_classes( $settings, 'inner' ) .'">';
+		$output = '<div id="'. esc_attr( $unique_id ) .'" class="nx-notification '. implode( ' ', NotificationX_Extension::get_classes( $settings ) ) .'">';
+		$output .= '<div '. NotificationX_Public::generate_preview_css( $settings ) .' class="notificationx-inner '. implode( ' ', NotificationX_Extension::get_classes( $settings, 'inner' ) ) .'">';
 		$output .= '<div class="notificationx-image nx-preview-image">';
-		$output .= '<img class="'. NotificationX_Extension::get_classes( $settings, 'img' ) .'" src="'. NOTIFICATIONX_ADMIN_URL . 'assets/img/placeholder-300x300.png" alt="">';
+		$output .= '<img class="'. implode( ' ', NotificationX_Extension::get_classes( $settings, 'img' ) ) .'" src="'. NOTIFICATIONX_ADMIN_URL . 'assets/img/placeholder-300x300.png" alt="">';
 		$output .= '</div>';
 		$output .= '<div class="notificationx-content">';
 		if( $type === 'conversion' ) :
