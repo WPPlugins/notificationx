@@ -210,6 +210,46 @@ class NotificationX_Helper {
         return $forms;
     }
     /**
+     * This function is responsible for all conversion from data
+     * @param string $from
+     * @return array|string
+     */
+    public static function comments_source( $from = '' ) {
+        $froms = [
+            'wp_comments' => __('WordPress' , 'notificationx'),
+        ];
+        $forms = apply_filters('nx_comments_source_options', $froms );
+        if( $from ){
+            return $froms[ $from ];
+        }
+        return $forms;
+    }
+    /**
+     * This function is responsible for all conversion from data
+     * @param string $from
+     * @return array|string
+     */
+    public static function reviews_source( $from = '' ) {
+        $froms = [
+            'wp_reviews' => __('WordPress' , 'notificationx'),
+        ];
+        $forms = apply_filters('nx_reviews_source_options', $froms );
+        if( $from ){
+            return $froms[ $from ];
+        }
+        return $forms;
+    }
+    public static function stats_source( $from = '' ) {
+        $froms = [
+            'wp_stats' => __('WordPress' , 'notificationx'),
+        ];
+        $forms = apply_filters('nx_stats_source_options', $froms );
+        if( $from ){
+            return $froms[ $from ];
+        }
+        return $forms;
+    }
+    /**
      * This function is responsible for press_bar toggle data
      * @return array
      */
@@ -242,8 +282,11 @@ class NotificationX_Helper {
                 'link_options'
             ],
             'fields'   => [
+                'comments_source',
                 'conversion_position',
-                'comments_template',
+                'comments_template_new',
+                'comments_template_adv',
+                // 'comments_template',
                 'show_avatar',
                 'display_last',
                 'display_from',
@@ -291,10 +334,18 @@ class NotificationX_Helper {
                 ),
                 'press_bar' => array(
                     'sections' => [ 'image', 'link_options', 'conversion_link_options', 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography', 'themes', 'design', 'image_design', 'typography' ],
-                    'fields' => [ 'custom_template', 'comments_template', 'custom_contents', 'notification_preview', 'image_url', 'conversion_size', 'conversion_position' ]
+                    'fields' => [ 'custom_template', 'comments_template', 'custom_contents', 'notification_preview', 'image_url', 'conversion_size', 'conversion_position', 'comments_template_new', 'comments_template_adv', 'wp_stats_template_new' ]
                 ),
                 'conversions' => array(
                     'sections' => [ 'bar_themes', 'link_options', 'bar_design', 'bar_typography', 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography' ], 
+                ),
+                'reviews' => array(
+                    'fields' => [ 'comments_source', 'conversion_from' ], 
+                    'sections' => [ 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography', 'themes', 'design', 'image_design', 'typography', 'bar_themes', 'link_options', 'bar_design', 'bar_typography' ], 
+                ),
+                'download_stats' => array(
+                    'fields' => [ 'comments_source', 'conversion_from', 'reviews_source', 'show_notification_image', 'wp_reviews_template_new' ], 
+                    'sections' => [ 'image', 'comment_themes', 'comment_design', 'comment_image_design', 'comment_typography', 'themes', 'design', 'image_design', 'typography', 'bar_themes', 'link_options', 'bar_design', 'bar_typography' ], 
                 ),
             ));
         }
@@ -311,9 +362,11 @@ class NotificationX_Helper {
      */
     public static function notification_types( $type = '' ) {
         $types = [
-            'press_bar'   => __('Notification Bar' , 'notificationx'),
-            'comments'    => __('WP Comments' , 'notificationx'),
-            'conversions' => __('Sales Notification' , 'notificationx'),
+            'press_bar'      => __('Notification Bar' , 'notificationx'),
+            'comments'       => __('Comments' , 'notificationx'),
+            'conversions'    => __('Sales Notification' , 'notificationx'),
+            'reviews'         => __('Review' , 'notificationx'),
+            'download_stats' => __('Download Stats' , 'notificationx'),
         ];
 
         $types = apply_filters('nx_notification_types', $types );
@@ -361,5 +414,127 @@ class NotificationX_Helper {
                 'fields' => [ 'custom_template', 'custom_contents' ]
             ),
         ));
+    }
+
+    public static function new_template_name( $data ){
+        $data = array(
+            'comments_template_new',
+            'wp_reviews_template_new',
+            'wp_stats_template_new',
+            'actively_using_template_new',
+            'review_saying_template_new',
+            'edd_template_new',
+            'woo_template_new',
+        );
+        return $data;
+    }
+
+    public static function regenerate_the_theme( $template_data, $desire_data ){
+        $template_string = [];
+        if( ! empty( $template_data ) ) {
+            $i = $j = 0;
+            foreach( $template_data as $key => $value ) {
+                if( strpos( $value, 'tag_' ) === 0 ) {
+                    $tag = str_replace( 'tag_', '', $value );
+                    $template_string[ $key ] = "{{{$tag}}} ";
+                } else {
+                    if( isset( $template_string[ $key ] ) && ! empty( trim( $template_string[ $key ] ) ) ) {
+                        $temp_val = trim( $template_string[ $key ] ) . ' ';
+                    }
+                    if( ! empty( $temp_val ) && strpos( $key, 'custom_' ) === 0 ) {
+                        $value = '';
+                    }
+                    $template_string[ $key ] =  $temp_val . $value . " ";
+                }
+                $temp_val = $value = '';
+                $i++;
+            }
+        }
+
+        $new_template_str = [];
+
+        $hasCustomAsValue = $hasCustomAsKey = $hasCustomAsValueinPrev = false;
+        $previous_key = $previous_value = '';
+
+        $j = 0;
+
+        foreach( $template_string as $s_key => $s_value ) {
+            if( in_array( $s_key, $desire_data['br_before'] ) ) {
+                $j++;
+            }
+            if( trim($previous_value) === '{{custom}}' ) { 
+                $hasCustomAsValueinPrev = true;
+            }
+            if( trim($s_value) === '{{custom}}' ) { 
+                $hasCustomAsValue = true;
+            }
+            if( strpos( $s_key, 'custom_' ) === 0 ) { 
+                $hasCustomAsKey = true;
+            }
+            
+            if( $hasCustomAsValue === true ) {
+                $previous_value = $s_value;
+                $hasCustomAsValue = false;
+                continue;
+            }
+
+            if( $hasCustomAsKey === true && $hasCustomAsValueinPrev === false ) {
+                $previous_value = $s_value;
+                $hasCustomAsKey = false;
+                continue;
+            }
+
+            $previous_value = $s_value;
+            if( isset( $new_template_str[ $j ] ) ) {
+                $new_template_str[ $j ] .= $s_value;
+            } else {
+                $new_template_str[ $j ] = $s_value;
+            }
+        }
+
+        return $new_template_str;
+    }
+
+    public static function remove_prefix( $value, $key ){
+        global $new_array;
+        $key = str_replace( 'nx_meta_', '', $key );
+        $new_array[ $key ] = $value;
+    }
+
+    public static function get_type( $settings ){
+        if( empty( $settings ) ) {
+            return 'press_bar';
+        }
+    
+        $type = '';
+    
+        if( is_array( $settings ) ) {
+            $new_array = [];
+            global $new_array;
+            
+            array_walk( $settings, 'NotificationX_Helper::remove_prefix'  );
+            $settings = ( object ) $new_array;
+        }
+    
+        switch( $settings->display_type ) {
+            case 'press_bar' : 
+                $type = $settings->display_type;
+            case 'comments' : 
+                $type = $settings->comments_source;
+                break;
+            case 'conversions' : 
+                $type = $settings->conversion_from;
+                break;
+            case 'reviews' : 
+                $type = $settings->reviews_source;
+                break;
+            case 'download_stats' : 
+                $type = $settings->stats_source;
+                break;
+            default: 
+                $type = $settings->display_type;
+                break;
+        }
+        return $type;
     }
 }

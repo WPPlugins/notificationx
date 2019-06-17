@@ -5,7 +5,7 @@ Tags: notification, fomo, notifier, fomo notification, sales notification, socia
 Requires at least: 4.0
 Tested up to: 5.2
 Requires PHP: 5.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv3
 License URI: https://opensource.org/licenses/GPL-3.0
 
@@ -92,6 +92,12 @@ Yes. Your data is legally safe and we guarantee to not make use of your data und
 
 
 == Changelog ==
+
+= 1.0.3 - 17/06/2019 =
+
+- WordPress.org review option added
+- WordPress.org download stat option added
+- Lots of minor bugfix and improvements
 
 = 1.0.2 - 08/05/2019 =
 

@@ -314,6 +314,19 @@ Form Input CSS
     width: 400px;
 }
 
+.nx-meta-field.nx-select.nx-template-field {
+    /* max-width: 200px; */
+}
+
+.template-items {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.template-items > * {
+    flex: 1;
+}
+
 .nx-meta-template .nx-meta-template-editable {
     padding: 10px;
     line-height: 25px;
@@ -369,6 +382,10 @@ input.nx-template-field {
     height: 100%;
     content: "";
     z-index: 9999;
+}
+
+.adv-btn-right {
+    text-align: right;
 }
 
 label.nx-adv-checkbox-label {
@@ -512,7 +529,8 @@ label.nx-adv-checkbox-label:hover {
     border: 25px solid #fff;
 }
 
-.nx-builder-content select.nx-meta-field {
+.nx-builder-content select.nx-meta-field,
+.nx-builder-content input.nx-meta-field {
     border-color: rgba(0,0,0, .1);
     background-color: #fff !important;
 }

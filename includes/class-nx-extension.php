@@ -37,10 +37,18 @@ class NotificationX_Extension {
     public static $powered_by = null;
 
     protected $limiter;
+
+    protected $template_name;
+    
+    /**
+     * Default data
+     * @var array
+     */
+    public $defaults = array();
     /**
      * Constructor of extension for ready the settings and cache limit.
      */
-    public function __construct( ){
+    public function __construct( $template = '' ){
         $this->limiter = new NotificationX_Array();
         $limit = intval( NotificationX_DB::get_settings( 'cache_limit' ) );
         if( $limit <= 0 ) {
@@ -58,10 +66,21 @@ class NotificationX_Extension {
         if( ! empty( self::$settings ) && isset( self::$settings['disable_powered_by'] ) ) {
             self::$powered_by = intval( self::$settings['disable_powered_by'] );
         }
+
+        $this->template_name = $template;
+
         /**
          * Get all Active Notification Items
          */
         self::$active_items = NotificationX_Admin::get_active_items();
+    }
+
+    public function template_name( $data ){
+        if( $this->template_name ) {
+            $data[] = $this->template_name;
+        }
+
+        return $data;
     }
     /**
      * This function is responsible for making hide option.
@@ -121,11 +140,11 @@ class NotificationX_Extension {
             $input = array();
         }
 
-
         $this->limiter->setValues( $input );
         $this->limiter->append( $data, $key );
         $notifications[ $type ] = $this->limiter->values();
-        
+        // hook anythings on save
+        do_action( 'nx_before_data_save', $type, $data, $key );
         return NotificationX_DB::update_notifications( $notifications );
     }
 
@@ -136,6 +155,31 @@ class NotificationX_Extension {
         $notifications[ $type ] = $this->limiter->values();
         return NotificationX_DB::update_notifications( $notifications );
     }
+
+    protected function remote_get( $url, $args = array() ){
+        $defaults = array(
+            'timeout'     => 20,
+            'redirection' => 5,
+            'httpversion' => '1.1',
+            'user-agent'  => 'NotificationX/'. NOTIFICATIONX_VERSION .'; ' . home_url(),
+            'body'        => null,
+            'sslverify'   => false,
+            'stream'      => false,
+            'filename'    => null
+        );
+        $args = wp_parse_args( $args, $defaults );
+        $request = wp_remote_get( $url, $args );
+
+        if( is_wp_error( $request ) ) {
+            return false;
+        }
+        $response = json_decode( $request['body'] );
+        if( isset( $response->status ) && $response->status == 'fail' ) {
+            return false;
+        }
+        return $response;
+    }
+
     /**
      * This function will convert all the data key into double curly braces format
      * {{key}} = $value
@@ -167,8 +211,18 @@ class NotificationX_Extension {
         if( ! is_object( $settings ) || empty( $data ) ) {
             return;
         }
+        $this->defaults = apply_filters('nx_fallback_data', array(), $data, NotificationX_Helper::get_type( $settings ) );
+        $data = array_merge( $data, $this->defaults );
+
         extract( $args );
         $settings->themeName = $settings->{ $themeName };
+        if( empty( $settings->{ $template . '_adv' } ) ) {
+            $template =  $template . '_new_string';
+            if( in_array( $settings->themeName, array( 'review_saying', 'actively_using' ) ) ) {
+                $template =  $settings->themeName . '_template_new_string';
+            }
+        }
+        $template = apply_filters( 'nx_template_id' , $template, $settings);
 
         $wrapper_class = apply_filters( 'nx_frontend_wrapper_classes', array_merge( 
             ['nx-notification'], self::get_classes( $settings ) 
@@ -260,6 +314,16 @@ class NotificationX_Extension {
                     }
                 }
                 break;
+            case 'reviews' : 
+                if( $settings->wporg_advance_edit ) {
+                    $classes[ 'inner' ][] = 'nx-customize-style-' . $settings->id;
+                }
+                break;
+            case 'download_stats' : 
+                if( $settings->wpstats_advance_edit ) {
+                    $classes[ 'inner' ][] = 'nx-customize-style-' . $settings->id;
+                }
+                break;
             case 'press_bar' : 
                 if( $settings->bar_advance_edit ) {
                     $classes[ 'inner' ][] = 'nx-customize-style-' . $settings->id;
@@ -336,7 +400,13 @@ class NotificationX_Extension {
      */
     protected static function get_image_url( $data = [], $settings ) {
         $image_url = $alt_title = '';
-        $alt_title = isset( $data['name'] ) ? $data['name'] : $data['title'];
+        $alt_title = isset( $data['name'] ) ? $data['name'] : '';
+
+        if( empty( $alt_title ) ) {
+            $alt_title = isset( $data['title'] ) ? $data['title'] : '';
+        }
+
+        $type = NotificationX_Helper::get_type( $settings ); //TODO: something has to do in future.
 
         switch( $settings->display_type ) {
             case 'comments' :

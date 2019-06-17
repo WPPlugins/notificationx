@@ -14,26 +14,84 @@
 			e.preventDefault();
 			$.notificationx.tabChanger( this );
 		});
+		$('body').on('click', '.nx-single-theme-wrapper', 
+		function(e){
+			e.preventDefault();
+			$.notificationx.templateForTheme();
+		});
 	});
 
 	$( window ).load(function(){
 		$('body').on('change', '#nx_meta_display_type', function(){
-			$.notificationx.linkOptions( this );
 			var type = $(this).val();
-			if( type == 'conversions' ) {
-				$('#nx_meta_conversion_from').trigger('change');
+			switch( type ) {
+				case 'conversions' : 
+					$('#nx_meta_conversion_from').trigger('change');
+					break;
+				case 'comments' : 
+					$('#nx_meta_comments_source').trigger('change');
+					break;
+				case 'reviews' : 
+					$('#nx_meta_reviews_source').trigger('change');
+					$('.nx-wporg_theme .nx-single-theme-wrapper.nx-theme-selected').trigger('change');
+					break;
+				case 'download_stats' : 
+					$('#nx_meta_stats_source').trigger('change');
+					$('.nx-wpstats_theme .nx-single-theme-wrapper.nx-theme-selected').trigger('change');
+					break;
+			}
+			$.notificationx.templateForTheme();
+		});
+
+		$('body').on('change', '#nx_meta_wp_stats_template_new #nx_meta_wp_stats_template_new_third_param', function(){
+			var value = $(this).val();
+			if( value == 'tag_custom_stats' ) {
+				return '';
+			}
+			
+			$('#nx_meta_wp_stats_template_new #nx_meta_wp_stats_template_new_fourth_param').val( value + '_text' ).trigger('change');
+		});
+
+		$('body').on('change', '#nx_meta_conversion_from', function(){
+			var conv_source = $(this).val();
+			switch( conv_source ) {
+				case 'woocommerce' : 
+					$('#nx_meta_woo_template_adv').trigger('change');
+					break;
+				case 'edd' : 
+					$('#nx_meta_edd_template_adv').trigger('change');
+					break;
 			}
 		});
 
-		$('body').on('change', '#nx_meta_display_type.nx-select', function( e ){
+		$('body').on('change', '#nx_meta_reviews_source', function(){
+			var source = $(this).val();
+			switch( source ) {
+				case 'wp_reviews' : 
+					$('#nx_meta_wp_reviews_template_adv').trigger('change');
+					$('#nx_meta_wporg_advance_edit').trigger('change');
+					break;
+			}
+		});
+
+		$('body').on('change', '#nx_meta_stats_source', function(){
+			var source = $(this).val();
+			switch( source ) {
+				case 'wp_stats' : 
+					$('#nx_meta_wp_stats_template_adv').trigger('change');
+					$('#nx_meta_wpstats_advance_edit').trigger('change');
+					break;
+			}
+		});
+
+		$('body').on('change', '.nx-builder-content-wrapper #nx_meta_display_type.nx-select', function( e ){
 			var type = $(this).val(),
 				title = e.currentTarget.selectedOptions[0].innerText,
 				options = { year: 'numeric', month: 'short', day: 'numeric' },
 				date = ( new Date() ).toLocaleDateString('en-US', options);
 			if( type === 'conversions' ) {
 				$('body').on('change', '#nx_meta_conversion_from.nx-select', function( e ){
-					var type = $(this).val(),
-						title = e.currentTarget.selectedOptions[0].innerText;
+					var title = e.currentTarget.selectedOptions[0].innerText;
 					$('.finalize_notificationx_name').text("NotificationX - " + title + ' - ' + date);
 				});
 				$('#nx_meta_conversion_from.nx-select').trigger('change');
@@ -50,6 +108,55 @@
 		$.notificationx.toggleFields();
 		$.notificationx.bindEvents();
 		$.notificationx.initializeFields();
+	};
+
+	$.notificationx.templateForTheme = function(){
+		var source, templateID, themeID,
+			type = $('#nx_meta_display_type').val();
+
+		if( type === 'press_bar' ) {
+			return;
+		}
+
+		switch( type ) {
+			case 'download_stats' : 
+				themeID = $('#nx_meta_wpstats_theme').val();
+				source = $('#nx_meta_stats_source').val();
+				break;
+			case 'reviews' : 
+				themeID = $('#nx_meta_wporg_theme').val();
+				source = $('#nx_meta_reviews_source').val();
+				break;
+			case 'comments' : 
+				themeID = $('#nx_meta_comment_theme').val();
+				source = $('#nx_meta_comments_source').val();
+				break;
+			case 'conversions' : 
+				themeID = $('#nx_meta_theme').val();
+				source = $('#nx_meta_conversion_from').val();
+				break;
+		}
+
+		if( source == 'woocommerce' ) {
+			templateID = $('#nx_meta_woo_template_new');
+		} else {
+			templateID = $('#nx_meta_'+ source +'_template_new');
+		}
+
+		if( source == 'wp_comments' ) {
+			templateID = $('#nx_meta_comments_template_new');
+		}
+
+		var templateDivID = templateID.attr('id');
+		if( Object.keys( notificationx.template_settings ).indexOf( templateDivID ) >= 0 && Object.keys( notificationx.template_settings[templateDivID] ).indexOf( themeID ) >= 0 ) {
+			var themeOBJ = notificationx.template_settings[templateDivID][themeID];
+			templateID.find('input, select').each(function( i, item ){
+				var subKey = $( item ).data('subkey');
+				if( Object.keys( themeOBJ ).indexOf( subKey ) >= 0 ) {
+					$( item ).val( themeOBJ[ subKey ] ).trigger('change');
+				}
+			});
+		}
 	};
 
 	$.notificationx.bindEvents = function(){
@@ -95,7 +202,13 @@
 		} );
 		$('body').delegate( '.nx-submit-general', 'click', function( e ) {
 			e.preventDefault();
-			$.notificationx.submitSettings( this );
+			var form = $( this ).parent('#nx-settings-general-form');
+			$.notificationx.submitSettings( this, form );
+		} );
+		$('body').delegate( '.nx-submit-cache_settings_tab', 'click', function( e ) {
+			e.preventDefault();
+			var form = $( this ).parent('#nx-settings-cache_settings_tab-form');
+			$.notificationx.submitSettings( this, form );
 		} );
 
 		$('body').delegate( '.nx-opt-alert', 'click', function( e ) {
@@ -317,13 +430,18 @@
 		);
 	};
 
-	$.notificationx.toggle = function( array, func, prefix, suffix ) {
+	$.notificationx.toggle = function( array, func, prefix, suffix, id) {
 		var i = 0;
 		suffix = 'undefined' == typeof suffix ? '' : suffix;
 
 		if(typeof array !== 'undefined') {
 			for( ; i < array.length; i++) {
-				$(prefix + array[i] + suffix)[func]();
+				var selector = prefix + array[i] + suffix;
+				if( notificationx.template.indexOf( id ) >= 0 ) {
+					selector = "#nx_meta_" + id + "_" + array[i] + suffix;
+				}
+
+				$(selector)[func]();
 			}
 		}
 	};
@@ -337,7 +455,6 @@
 			container = current.parents( '.nx-field:first' ),
 			id = container.data( 'id' ),
 			value = current.val();
-
 		
 		if ( 'checkbox' === current.attr('type') ) {
 			if( ! current.is(':checked') ) {
@@ -345,36 +462,45 @@
 			} else {
 				value = 1;
 			}
-		} 
+		}
 
 		if ( current.hasClass('nx-theme-selected') ) {
 			var currentTheme = current.parents('.nx-theme-control-wrapper').data('name');
 			value = $( '#' + currentTheme ).val();
 		}
 
+		var mainid = id;
 		
+		if( notificationx.template.indexOf( id ) >= 0 ) {
+			id = current.data('subkey');
+		}
+
 		if ( notificationx.toggleFields.hasOwnProperty( id ) ) {
-			// return;
 			var canShow = notificationx.toggleFields[id].hasOwnProperty( value );
-			if( notificationx.toggleFields.hasOwnProperty( id ) ) {
+			var canHide = true;
+			if( notificationx.hideFields[id] ) {
+				var canHide = notificationx.hideFields[id].hasOwnProperty( value );
+			}
+			
+			if( notificationx.toggleFields.hasOwnProperty( id ) && canHide ) {
 				$.each(notificationx.toggleFields[id], function( key, array ){
-					$.notificationx.toggle(array.fields, 'hide', '#nx-meta-', '', id);
-					$.notificationx.toggle(array.sections, 'hide', '#nx-meta-section-', '', id);
+					$.notificationx.toggle(array.fields, 'hide', '#nx-meta-', '', mainid);
+					$.notificationx.toggle(array.sections, 'hide', '#nx-meta-section-', '', mainid);
 				})
-	
 			}
 	
 			if( canShow ) {
-				$.notificationx.toggle(notificationx.toggleFields[id][value].fields, 'show', '#nx-meta-', '', id);
-				$.notificationx.toggle(notificationx.toggleFields[id][value].sections, 'show', '#nx-meta-section-', '', id);
+				$.notificationx.toggle(notificationx.toggleFields[id][value].fields, 'show', '#nx-meta-', '', mainid);
+				$.notificationx.toggle(notificationx.toggleFields[id][value].sections, 'show', '#nx-meta-section-', '', mainid);
 			}
 		}
 
 		if( notificationx.hideFields.hasOwnProperty( id ) ) {
 			var hideFields = notificationx.hideFields[id];
+
 			if( hideFields.hasOwnProperty( value ) ) {
-				$.notificationx.toggle(hideFields[ value ].fields, 'hide', '#nx-meta-', '', id);
-				$.notificationx.toggle(hideFields[ value ].sections, 'hide', '#nx-meta-section-', '', id);
+				$.notificationx.toggle(hideFields[ value ].fields, 'hide', '#nx-meta-', '', mainid);
+				$.notificationx.toggle(hideFields[ value ].sections, 'hide', '#nx-meta-section-', '', mainid);
 			}
 		}
 
@@ -579,11 +705,10 @@
 		$('#nx-'+tabToGo).addClass('active').siblings().removeClass('active');
 	};
 
-	$.notificationx.submitSettings = function( button ){
+	$.notificationx.submitSettings = function( button, form ){
 		var button = $(button),
 			submitKey = button.data('key'),
 			nonce = button.data('nonce'),
-			form = button.parent('#nx-settings-general-form'),
 			formData = $( form ).serializeArray();
 
 		$.ajax({
@@ -615,17 +740,6 @@
 		});
 	};
 
-	$.notificationx.linkOptions = function(){
-		var type = $('#nx_meta_display_type').val();
-		if( type == 'conversions' ) {
-			var from = $('#nx_meta_conversion_from').val();
-			$('#nx_meta_conversion_url').val('product_page').trigger('change');
-		}
-		if( type == 'comments' ) {
-			$('#nx_meta_comments_url').val('comment_url').trigger('change');
-		}
-	}
-
 	$.notificationx.template = function( e ){
 		$('.nx-meta-template-editable').prop('disabled',true);
 
@@ -652,8 +766,9 @@
 									res = item.replace( childParam, '<span style="color:red">' + childParam + '</span>' );
 								}
 							});
-
 							newItemLine.push( res );
+						} else {
+							newItemLine.push( item );
 						}
 					}
 				});

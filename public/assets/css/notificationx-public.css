@@ -132,7 +132,7 @@ span.notificationx-close > svg {
 .nx-bar {
     background: #ddd;
     position: absolute;
-    z-index: 9;
+    z-index: 999999;
     visibility: hidden;
     width: 100%;
     left: 0;
@@ -393,4 +393,13 @@ a.nx-powered-by:hover {
     left: 19px;
     top: 50%;
     margin-top: -4px;
+}
+
+.nx-download_stats .nx-notification-theme-two {}
+.nx-download_stats .notificationx-content .nx-first-row {
+    font-weight: 700;
+}
+.nx-download_stats .notificationx-content .nx-second-row {
+    font-size: 12px;
+    font-weight: 400;
 }

@@ -89,7 +89,25 @@ class NotificationX_Admin {
 		if ( count( $posts ) ) {
 			foreach ( $posts as $post ) {
 				$settings = NotificationX_MetaBox::get_metabox_settings( $post->ID );
-				$type = ( $settings->display_type != 'conversions' ) ? $settings->display_type : $settings->conversion_from;
+
+				switch( $settings->display_type ) {
+					case 'press_bar' : 
+						$type = $settings->display_type;
+						break;
+					case 'comments' : 
+						$type = $settings->comments_source;
+						break;
+					case 'conversions' : 
+						$type = $settings->conversion_from;
+						break;
+					case 'reviews' : 
+						$type = $settings->reviews_source;
+						break;
+					case 'download_stats' : 
+						$type = $settings->stats_source;
+						break;
+				}
+
 				
 				$active[ $type ][] = $post->ID;
 			}
@@ -186,6 +204,21 @@ class NotificationX_Admin {
 						$fields = isset( $section['fields'] ) ? $section[ 'fields' ] : [];
 						if( ! empty( $fields ) ) {
 							foreach( $fields as $field_key => $field ) {
+								if( isset( $field['fields'] ) ) {
+									foreach( $field['fields'] as $inner_field_key => $inner_field ) {
+										if( isset( $inner_field['hide'] ) && ! empty( $inner_field['hide'] ) && is_array( $inner_field['hide'] ) ) {
+											foreach( $inner_field['hide'] as $key => $hide ) {
+												$hideFields[ $inner_field_key ][ $key ] = $hide;
+											}
+										}
+										if( isset( $inner_field['dependency'] ) && ! empty( $inner_field['dependency'] ) && is_array( $inner_field['dependency'] ) ) {
+											foreach( $inner_field['dependency'] as $key => $dependency ) {
+												$conditions[ $inner_field_key ][ $key ] = $dependency;
+											}
+										}
+									}
+								}
+
 								if( isset( $field['hide'] ) && ! empty( $field['hide'] ) && is_array( $field['hide'] ) ) {
 									foreach( $field['hide'] as $key => $hide ) {
 										$hideFields[ $field_key ][ $key ] = $hide;
@@ -203,7 +236,12 @@ class NotificationX_Admin {
 			}
 		}
 
-		return array( 'toggleFields' => $conditions, 'hideFields' => $hideFields );
+		return array( 
+			'toggleFields' => $conditions, 
+			'hideFields' => $hideFields, 
+			'template' => apply_filters( 'nx_template_name', array() ),
+			'template_settings' => apply_filters( 'nx_template_settings_by_theme', array() ),
+		);
 	}
 	
 	public function custom_columns( $columns ) {
@@ -392,7 +430,7 @@ class NotificationX_Admin {
 					'post_type'   => 'notificationx',
 					'post_title'  => $title . ' - ' . date( get_option( 'date_format' ), current_time( 'timestamp' ) ),
 					'post_status' => 'publish',
-					'post_author' => get_current_user_id()
+					'post_author' => get_current_user_id(),
 				);
 				
 				$p_id = wp_insert_post($postdata);

@@ -98,6 +98,7 @@ final class NotificationX {
 		 * NotificationX Helper
 		 */
 		require_once NOTIFICATIONX_ROOT_DIR_PATH . 'includes/class-nx-helper.php';
+		require_once NOTIFICATIONX_ROOT_DIR_PATH . 'includes/class-toggle-helper.php';
 		
 		/**
 		 * NotificationX Messages
@@ -140,6 +141,8 @@ final class NotificationX {
 		require_once NOTIFICATIONX_ROOT_DIR_PATH . 'includes/class-nx-extension.php';
 		require_once NOTIFICATIONX_EXT_DIR_PATH . 'press-bar/class-press-bar.php';
 		require_once NOTIFICATIONX_EXT_DIR_PATH . 'wp-comments/class-wp-comments.php';
+		require_once NOTIFICATIONX_EXT_DIR_PATH . 'wporg/class-wporg-review.php';
+		require_once NOTIFICATIONX_EXT_DIR_PATH . 'wporg/class-wporg-stats.php';
 		require_once NOTIFICATIONX_EXT_DIR_PATH . 'woocommerce/class-woocommerce.php';
 		require_once NOTIFICATIONX_EXT_DIR_PATH . 'edd/class-edd.php';
 		/**
@@ -174,10 +177,12 @@ final class NotificationX {
 		global $nx_extension_factory;
 
 		$extensions = [
-			'NotificationX_EDD_Extension',
 			'NotificationX_PressBar_Extension',
 			'NotificationX_WP_Comments_Extension',
+			'NotificationXPro_WPOrgReview_Extension',
+			'NotificationXPro_WPOrgStats_Extension',
 			'NotificationX_WooCommerce_Extension',
+			'NotificationX_EDD_Extension',
 		];
 
 		foreach( $extensions as $extension ) {
@@ -225,7 +230,8 @@ final class NotificationX {
 		add_action( 'add_meta_boxes', array( $plugin_admin->metabox, 'add_meta_boxes') );
 		add_action( 'nx_builder_before_tab', array( $plugin_admin->metabox, 'finalize_builder'), 10, 2 );
 		add_action( 'admin_menu', array( $plugin_admin, 'menu_page') );
-		add_action( 'admin_footer', array( $plugin_admin, 'notification_preview') );
+		// add_action( 'admin_footer', array( $plugin_admin, 'notification_preview') );
+		add_filter( 'nx_template_name', 'NotificationX_Helper::new_template_name', 10, 2 );
 		add_filter( 'manage_notificationx_posts_columns', array( $plugin_admin, 'custom_columns') );
 		add_action( 'manage_notificationx_posts_custom_column', array( $plugin_admin, 'manage_custom_columns' ), 10, 2 );
 		add_action( 'wp_ajax_notifications_toggle_status', array( $plugin_admin, 'notification_status') );

@@ -17,11 +17,41 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
     protected $notifications = [];
 
     public function __construct() {
-        parent::__construct();
+        parent::__construct( $this->template );
         $this->notifications = $this->get_notifications( $this->type );
 
         add_filter( 'nx_notification_link', array( $this, 'notification_link' ), 10, 2 );
     }
+
+    public function template_string_by_theme( $template, $old_template, $posts_data ){
+        if( $posts_data['nx_meta_display_type'] === 'conversions' && $posts_data['nx_meta_conversion_from'] === $this->type ) {
+            $theme = $posts_data['nx_meta_theme'];
+
+            switch( $theme ) {
+                default : 
+                    $template = NotificationX_Helper::regenerate_the_theme( $old_template, array( 'br_before' => [ 'third_param', 'fourth_param' ] ) );
+                    break;
+            }
+
+            return $template;
+        }
+        return $template;
+    }
+
+
+    public function fallback_data( $data, $saved_data, $type ){
+        if( $type !== $this->type ) {
+            return $data;
+        }
+
+        $data['first_name'] = __( 'Someone', 'notificationx' );
+        $data['last_name'] = __( 'Someone', 'notificationx' );
+        $data['anonymous_title'] = __( 'Anonymous Product', 'notificationx' );
+        $data['sometime'] = __( 'Sometimes ago', 'notificationx' );
+
+        return $data;
+    }
+
     /**
      * Main Screen Hooks
      */
@@ -77,10 +107,85 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
             );
         }
 
-        $fields['woo_template'] = array(
+        $fields['woo_template_new'] = array(
             'type'     => 'template',
+            'fields' => array(
+                'first_param' => array(
+                    'type'     => 'select',
+                    'label'    => __('Notification Template' , 'notificationx'),
+                    'priority' => 1,
+                    'options'  => array(
+                        'tag_name' => __('Full Name' , 'notificationx'),
+                        'tag_first_name' => __('First Name' , 'notificationx'),
+                        'tag_last_name' => __('Last Name' , 'notificationx'),
+                        'tag_custom' => __('Custom' , 'notificationx'),
+                    ),
+                    'dependency' => array(
+                        'tag_custom' => array(
+                            'fields' => [ 'custom_first_param' ]
+                        )
+                    ),
+                    'hide' => array(
+                        'tag_name' => array(
+                            'fields' => [ 'custom_first_param' ]
+                        ),
+                        'tag_first_name' => array(
+                            'fields' => [ 'custom_first_param' ]
+                        ),
+                        'tag_last_name' => array(
+                            'fields' => [ 'custom_first_param' ]
+                        ),
+                    ),
+                    'default' => 'tag_name'
+                ),
+                'custom_first_param' => array(
+                    'type'     => 'text',
+                    'priority' => 2,
+                    'default' => __('Someone' , 'notificationx')
+                ),
+                'second_param' => array(
+                    'type'     => 'text',
+                    'priority' => 3,
+                    'default' => __('recently purchased' , 'notificationx')
+                ),
+                'third_param' => array(
+                    'type'     => 'select',
+                    'priority' => 4,
+                    'options'  => array(
+                        'tag_title'       => __('Product Title' , 'notificationx'),
+                        'tag_anonymous_title' => __('Anonymous Product' , 'notificationx'),
+                    ),
+                    'default' => 'tag_title'
+                ),
+                'fourth_param' => array(
+                    'type'     => 'select',
+                    'priority' => 5,
+                    'options'  => array(
+                        'tag_time'       => __('Definite Time' , 'notificationx'),
+                        'sometime' => __('Sometimes ago' , 'notificationx'),
+                    ),
+                    'default' => 'tag_time'
+                ),
+            ),
             'label'    => __('Notification Template' , 'notificationx'),
             'priority' => 90,
+        );
+
+        $fields['woo_template_adv'] = array(
+            'type'        => 'adv_checkbox',
+            'priority'    => 91,
+            'button_text' => __('Advance Template' , 'notificationx'),
+            'side'        => 'right',
+            'dependency'  => array(
+                1 => array(
+                    'fields' => [ 'woo_template' ]
+                )
+            ),
+        );
+
+        $fields['woo_template'] = array(
+            'type'     => 'template',
+            'priority' => 92,
             'defaults' => [
                 __('{{name}} recently purchased', 'notificationx'), '{{title}}', '{{time}}'
             ],
@@ -104,7 +209,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
             if( $name === 'has_no_woo' ) {
                 $options[ 'source_tab' ]['sections']['config']['fields'][ $name ] = $field;
             }
-            if( $name === 'woo_template' ) {
+            if( in_array( $name, array( 'woo_template_new', 'woo_template', 'woo_template_adv' ) ) ) {
                 $options[ 'content_tab' ]['sections']['content_config']['fields'][ $name ] = $field;
             }
         }
@@ -120,6 +225,8 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
     public function add_builder_fields( $options ){
         $fields = $this->init_fields();
         unset( $fields[ $this->template ] );
+        unset( $fields[ 'woo_template_new' ] );
+        unset( $fields[ 'woo_template_adv' ] );
         
         foreach ( $fields as $name => $field ) {
             $options[ 'source_tab' ]['sections']['config']['fields'][ $name ] = $field;
@@ -189,7 +296,8 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
      * @return void
      */
     public function toggle_fields( $options ) {
-        $fields = array_keys( $this->init_fields() );
+        $fields = $this->init_fields();
+        $fields = array_keys( $fields );
         $fields = array_merge( [ 'show_notification_image' ], $fields );
 
         $options['dependency'][ $this->type ]['fields'] = array_merge( $fields, $options['dependency'][ $this->type ]['fields']);
@@ -312,6 +420,8 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
             return;
         }
 
+        $new_order = [];
+
         if( is_int( $order_id ) ) {
             $order = new WC_Order( $order_id );
             $status = $order->get_status();
@@ -324,9 +434,13 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
         }
 
         $date = $order->get_date_created();
+        $countries = new WC_Countries();
+        $new_order['country'] = $countries->countries[ $order->get_shipping_country() ];
+        $new_order['city'] = isset( $countries->states[ $order->get_shipping_country() ][ $order->get_shipping_state() ] ) ? $countries->states[ $order->get_shipping_country() ][ $order->get_shipping_state() ] : $order->get_shipping_state();
+        $new_order['ip'] = $order->get_customer_ip_address();
 
         if( ! empty( $product_data = $this->ready_product_data( $item->get_data() ) ) ) {
-            $new_order['id']   = is_int( $order_id ) ? $order_id : $order_id->get_id();
+            $new_order['id']         = is_int( $order_id ) ? $order_id : $order_id->get_id();
             $new_order['product_id'] = $item->get_product_id();
             $new_order['title']      = $product_data['title'];
             $new_order['link']       = $product_data['link'];
@@ -344,18 +458,35 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
      */
     protected function buyer( WC_Order $order ){
         $user = $order->get_user();
+
+        $first_name = $last_name = $email = '';
+        $buyer_data = [];
+
         if( $user ) {
-            $main_user = get_userdata( $user->ID );
-            return array(
-                'name' => $main_user->first_name . ' ' . substr($main_user->last_name, 0, 1),
-                'user_id' => $user->ID,
-                'email' => $order->user_email,
-            );
+            $first_name = $user->first_name;
+            $last_name  = $user->last_name;
+            $email = $user->user_email;
+            $buyer_data['user_id'] = $user->ID;
         }
-        return array(
-            'name' => $order->get_billing_first_name() . ' ' . substr($order->get_billing_last_name(), 0, 1),
-            'email' => $order->get_billing_email(),
-        );
+
+        if( empty( $first_name ) ) {
+            $first_name = $order->get_billing_first_name();
+        }
+
+        if( empty( $last_name ) ) {
+            $first_name = $order->get_billing_last_name();
+        }
+
+        if( empty( $email ) ) {
+            $email = $order->get_billing_email();
+        }
+
+        $buyer_data['first_name'] = $first_name;
+        $buyer_data['last_name'] = $last_name;
+        $buyer_data['name'] = $first_name . ' ' . substr($last_name, 0, 1);
+        $buyer_data['email'] = $email;
+
+        return $buyer_data;
     }
     /**
      * It will take an array to make data clean

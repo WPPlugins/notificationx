@@ -69,6 +69,7 @@
 		if ( 'undefined' === typeof notificationx ) {
 			return;
 		}
+
 		window.localStorage.removeItem('nx_notifications');
 	
 		if ( notificationx.conversions.length > 0 ) {
@@ -82,6 +83,30 @@
 			}
 
 		}
+
+		if ( notificationx.reviews.length > 0 ) {
+
+			if( notificationx.reviews.length > 1 ) {
+				notificationx.reviews.map(function( id ){
+					$.notificationx.process( id );
+				});
+			} else {
+				$.notificationx.process( notificationx.reviews[0] );
+			}
+
+		}
+
+		if ( notificationx.stats.length > 0 ) {
+
+			if( notificationx.stats.length > 1 ) {
+				notificationx.stats.map(function( id ){
+					$.notificationx.process( id );
+				});
+			} else {
+				$.notificationx.process( notificationx.stats[0] );
+			}
+
+		}
 		
 		if ( notificationx.comments.length > 0 ) {
 			$.notificationx.process( notificationx.comments[0] );
@@ -89,7 +114,7 @@
 		
 		if( notificationx.pro_ext.length > 0 ) {
 			notificationx.pro_ext.map(function( item, i ){
-				$.notificationx.process( item[0] );
+				$.notificationx.process( item );
 			});
 		}
 	};
