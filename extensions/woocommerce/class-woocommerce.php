@@ -24,7 +24,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
     }
 
     public function template_string_by_theme( $template, $old_template, $posts_data ){
-        if( $posts_data['nx_meta_display_type'] === 'conversions' && $posts_data['nx_meta_conversion_from'] === $this->type ) {
+        if( NotificationX_Helper::get_type( $posts_data ) === $this->type ) {
             $theme = $posts_data['nx_meta_theme'];
 
             switch( $theme ) {
@@ -39,15 +39,16 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
     }
 
 
-    public function fallback_data( $data, $saved_data, $type ){
-        if( $type !== $this->type ) {
+    public function fallback_data( $data, $saved_data, $settings ){
+        if( NotificationX_Helper::get_type( $settings ) !== $this->type ) {
             return $data;
         }
 
-        $data['first_name'] = __( 'Someone', 'notificationx' );
-        $data['last_name'] = __( 'Someone', 'notificationx' );
+        $data['name']            = $this->notEmpty( 'name', $saved_data ) ? $saved_data['name'] : __( 'Someone', 'notificationx' );
+        $data['first_name']      = $this->notEmpty( 'first_name', $saved_data ) ? $saved_data['first_name'] : __( 'Someone', 'notificationx' );
+        $data['last_name']       = $this->notEmpty( 'last_name', $saved_data ) ? $saved_data['last_name'] : __( 'Someone', 'notificationx' );
         $data['anonymous_title'] = __( 'Anonymous Product', 'notificationx' );
-        $data['sometime'] = __( 'Sometimes ago', 'notificationx' );
+        $data['sometime']        = __( 'Sometimes ago', 'notificationx' );
 
         return $data;
     }
@@ -56,7 +57,6 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
      * Main Screen Hooks
      */
     public function init_hooks(){
-        add_filter( 'nx_show_image_options', array( $this, 'image_options' ) );
         add_filter( 'nx_metabox_tabs', array( $this, 'add_fields' ) );
         add_filter( 'nx_display_types_hide_data', array( $this, 'hide_fields' ) );
         add_filter( 'nx_conversion_from', array( $this, 'toggle_fields' ) );
@@ -77,22 +77,6 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
 
         return $link;
     }
-
-    /**
-     * Image Options
-     *
-     * @param array $options
-     * @return void
-     */
-    public function image_options( $options ){
-        if( class_exists( 'WooCommerce' ) ) {
-            $new = array(
-                'product_image' => __('Product Image' , 'notificationx')
-            );
-            return array_merge( $new, $options );
-        }
-        return $options;
-    }
     /**
      * Needed Fields
      */
@@ -109,6 +93,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
 
         $fields['woo_template_new'] = array(
             'type'     => 'template',
+            'builder_hidden' => true,
             'fields' => array(
                 'first_param' => array(
                     'type'     => 'select',
@@ -162,7 +147,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
                     'priority' => 5,
                     'options'  => array(
                         'tag_time'       => __('Definite Time' , 'notificationx'),
-                        'sometime' => __('Sometimes ago' , 'notificationx'),
+                        'tag_sometime' => __('Sometimes ago' , 'notificationx'),
                     ),
                     'default' => 'tag_time'
                 ),
@@ -176,22 +161,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
             'priority'    => 91,
             'button_text' => __('Advance Template' , 'notificationx'),
             'side'        => 'right',
-            'dependency'  => array(
-                1 => array(
-                    'fields' => [ 'woo_template' ]
-                )
-            ),
-        );
-
-        $fields['woo_template'] = array(
-            'type'     => 'template',
-            'priority' => 92,
-            'defaults' => [
-                __('{{name}} recently purchased', 'notificationx'), '{{title}}', '{{time}}'
-            ],
-            'variables' => [
-                '{{name}}', '{{title}}', '{{time}}'
-            ],
+            'swal'        => true
         );
 
         return $fields;
@@ -225,7 +195,6 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
     public function add_builder_fields( $options ){
         $fields = $this->init_fields();
         unset( $fields[ $this->template ] );
-        unset( $fields[ 'woo_template_new' ] );
         unset( $fields[ 'woo_template_adv' ] );
         
         foreach ( $fields as $name => $field ) {
@@ -341,8 +310,6 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
         $status = [ 'on-hold', 'cancelled', 'refunded', 'failed', 'pending' ];
         $done = [ 'completed', 'processing' ];
 
-
-
         if( in_array( $from, $done ) && in_array( $to, $status ) ) {
             foreach( $items as $item ) {
                 $key = $id . '-' . $item->get_id();
@@ -435,11 +402,18 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
 
         $date = $order->get_date_created();
         $countries = new WC_Countries();
-        $new_order['country'] = $countries->countries[ $order->get_shipping_country() ];
-        $new_order['city'] = isset( $countries->states[ $order->get_shipping_country() ][ $order->get_shipping_state() ] ) ? $countries->states[ $order->get_shipping_country() ][ $order->get_shipping_state() ] : $order->get_shipping_state();
-        $new_order['ip'] = $order->get_customer_ip_address();
+        $shipping_countries = $order->get_shipping_country();
+        if( ! empty( $shipping_countries ) ) {
+            $new_order['country'] = isset( $countries->countries[ $order->get_shipping_country() ] ) ? $countries->countries[ $order->get_shipping_country() ]: '';
+            $shipping_states = $order->get_shipping_state();
+            if( ! empty( $shipping_states ) ) {
+                $new_order['city'] = isset( $countries->states[ $order->get_shipping_country() ], $countries->states[ $order->get_shipping_country() ][ $order->get_shipping_state() ] ) ? $countries->states[ $order->get_shipping_country() ][ $order->get_shipping_state() ] : $order->get_shipping_state();
+            }
+        }
 
-        if( ! empty( $product_data = $this->ready_product_data( $item->get_data() ) ) ) {
+        $new_order['ip'] = $order->get_customer_ip_address();
+        $product_data = $this->ready_product_data( $item->get_data() );
+        if( ! empty( $product_data ) ) {
             $new_order['id']         = is_int( $order_id ) ? $order_id : $order_id->get_id();
             $new_order['product_id'] = $item->get_product_id();
             $new_order['title']      = $product_data['title'];
@@ -504,7 +478,7 @@ class NotificationX_WooCommerce_Extension extends NotificationX_Extension {
         );
     }
 
-    public function frontend_html( $data = [], $settings = false, $args = [] ){
+    public function frontend_html( $data = [], $settings = false, $args = [] ){    
         if( class_exists( 'WooCommerce' ) ) {
             return parent::frontend_html( $data, $settings, $args );
         }

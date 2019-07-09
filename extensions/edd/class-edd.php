@@ -41,13 +41,14 @@ class NotificationX_EDD_Extension extends NotificationX_Extension {
         return $template;
     }
 
-    public function fallback_data( $data, $saved_data, $type ){
-        if( $type !== $this->type ) {
+    public function fallback_data( $data, $saved_data, $settings ){
+        if( NotificationX_Helper::get_type( $settings ) !== $this->type ) {
             return $data;
         }
 
-        $data['first_name'] = __( 'Someone', 'notificationx' );
-        $data['last_name'] = __( 'Someone', 'notificationx' );
+        $data['name'] = $this->notEmpty( 'name', $saved_data ) ? $saved_data['name'] : __( 'Someone', 'notificationx' );
+        $data['first_name'] = $this->notEmpty( 'first_name', $saved_data ) ? $saved_data['first_name'] : __( 'Someone', 'notificationx' );
+        $data['last_name'] = $this->notEmpty( 'last_name', $saved_data ) ? $saved_data['last_name'] : __( 'Someone', 'notificationx' );
         $data['anonymous_title'] = __( 'Anonymous Product', 'notificationx' );
         $data['sometime'] = __( 'Sometimes ago', 'notificationx' );
 
@@ -111,6 +112,7 @@ class NotificationX_EDD_Extension extends NotificationX_Extension {
 
         $fields['edd_template_new'] = array(
             'type'     => 'template',
+            'builder_hidden' => true,
             'fields' => array(
                 'first_param' => array(
                     'type'     => 'select',
@@ -174,26 +176,12 @@ class NotificationX_EDD_Extension extends NotificationX_Extension {
         );
 
         $fields['edd_template_adv'] = array(
+            'builder_hidden' => true,
             'type'        => 'adv_checkbox',
             'priority'    => 89,
             'button_text' => __('Advance Template' , 'notificationx'),
             'side'        => 'right',
-            'dependency'  => array(
-                1 => array(
-                    'fields' => [ 'edd_template' ]
-                )
-            ),
-        );
-
-        $fields['edd_template'] = array(
-            'type'     => 'template',
-            'priority' => 90,
-            'defaults' => [
-                __('{{name}} recently purchased', 'notificationx'), '{{title}}', '{{time}}'
-            ],
-            'variables' => [
-                '{{name}}', '{{title}}', '{{time}}'
-            ],
+            'swal'        => true,
         );
 
         return $fields;
@@ -226,6 +214,7 @@ class NotificationX_EDD_Extension extends NotificationX_Extension {
     public function add_builder_fields( $options ){
         $fields = $this->init_fields();
         unset( $fields[ $this->template ] );
+        unset( $fields[ 'edd_template_adv' ] );
         
         foreach ( $fields as $name => $field ) {
             $options[ 'source_tab' ]['sections']['config']['fields'][ $name ] = $field;

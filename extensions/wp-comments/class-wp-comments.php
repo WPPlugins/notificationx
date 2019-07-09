@@ -17,7 +17,7 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
     }
 
     public function template_string_by_theme( $template, $old_template, $posts_data ){
-        if( $posts_data['nx_meta_display_type'] === 'comments' && $posts_data['nx_meta_comments_source'] === $this->type ) {
+        if( NotificationX_Helper::get_type( $posts_data ) === $this->type ) {
             $theme = $posts_data['nx_meta_comment_theme'];
             switch( $theme ) {
                 default : 
@@ -29,14 +29,14 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
         return $template;
     }
 
-    public function fallback_data( $data, $saved_data, $type ){
-        if( $type !== $this->type ) {
+    public function fallback_data( $data, $saved_data, $settings ){
+        if( NotificationX_Helper::get_type( $settings ) !== $this->type ) {
             return $data;
         }
 
-        $data['name'] = __( isset( $saved_data['name'] ) ? $saved_data['name'] : 'Someone', 'notificationx' );
-        $data['first_name'] = __( isset( $saved_data['first_name'] ) ? $saved_data['first_name'] : 'Someone', 'notificationx' );
-        $data['last_name'] = __( isset( $saved_data['last_name'] ) ? $saved_data['last_name'] : 'Someone', 'notificationx' );
+        $data['name'] = __( $this->notEmpty( 'name', $saved_data ) ? $saved_data['name'] : 'Someone', 'notificationx' );
+        $data['first_name'] = __( $this->notEmpty( 'first_name', $saved_data ) ? $saved_data['first_name'] : 'Someone', 'notificationx' );
+        $data['last_name'] = __( $this->notEmpty( 'last_name', $saved_data ) ? $saved_data['last_name'] : 'Someone', 'notificationx' );
         $data['anonymous_post'] = __( 'Anonymous Post', 'notificationx' );
         $data['sometime'] = __( 'Sometimes ago', 'notificationx' );
 
@@ -48,6 +48,10 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
      */
     public function init_hooks(){
         add_filter( 'nx_metabox_tabs', array( $this, 'add_fields' ) );
+    }
+
+    public function init_builder_hooks(){
+        add_filter( 'nx_builder_tabs', array( $this, 'add_builder_fields' ) );
     }
 
     /**
@@ -89,8 +93,9 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
         $fields = array();
 
         $fields['comments_template_new'] = array(
-            'type'     => 'template',
-            'fields' => array(
+            'type'           => 'template',
+            'builder_hidden' => true,
+            'fields'         => array(
                 'first_param' => array(
                     'type'     => 'select',
                     'label'    => __('Notification Template' , 'notificationx'),
@@ -143,7 +148,7 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
                     'priority' => 5,
                     'options'  => array(
                         'tag_time'       => __('Definite Time' , 'notificationx'),
-                        'sometime' => __('Sometimes ago' , 'notificationx'),
+                        'tag_sometime' => __('Sometimes ago' , 'notificationx'),
                     ),
                     'default' => 'tag_time'
                 ),
@@ -153,27 +158,12 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
         );
 
         $fields['comments_template_adv'] = array(
-            'type'     => 'adv_checkbox',
-            'priority' => 81,
+            'builder_hidden'     => true,
+            'type'        => 'adv_checkbox',
+            'priority'    => 81,
             'button_text' => __('Advance Template' , 'notificationx'),
-            'side' => 'right',
-            'dependency' => array(
-                1 => array(
-                    'fields' => [ 'comments_template' ]
-                )
-            ),
-        );
-
-        $fields['comments_template'] = array(
-            'type'     => 'template',
-            'label'    => __('' , 'notificationx'),
-            'priority' => 82,
-            'defaults' => [
-                __('{{name}} commented on', 'notificationx'), '{{post_title}}', '{{time}}'
-            ],
-            'variables' => [
-                '{{name}}', '{{first_name}}', '{{last_name}}', '{{post_title}}', '{{time}}'
-            ],
+            'side'        => 'right',
+            'swal'        => true
         );
 
         return $fields;
@@ -184,6 +174,15 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
 
         foreach ( $fields as $name => $field ) {
             $options[ 'content_tab' ]['sections']['content_config']['fields'][ $name ] = $field;
+        }
+
+        return $options;
+    }
+    public function add_builder_fields( $options ){
+        $fields = $this->init_fields();
+
+        foreach ( $fields as $name => $field ) {
+            $options[ 'design_tab' ]['sections']['comment_themes']['fields'][ $name ] = $field;
         }
 
         return $options;
@@ -283,7 +282,8 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
         $comment_data = [];
 
         if( ! $comment instanceof WP_Comment ) {
-            $comment = get_comment( intval( $comment ), 'OBJECT' );  
+            $comment_id = intval( $comment );
+            $comment = get_comment( $comment_id, 'OBJECT' );  
         }
         
         $comment_data['id']         = $comment->comment_ID;
@@ -307,6 +307,11 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
             $comment_data['first_name'] = $user->first_name;
             $comment_data['last_name']  = $user->last_name;
             $comment_data['name']       = $user->first_name . ' ' . substr( $user->last_name, 0, 1 );
+            $trimed = trim( $comment_data['name'] );
+            if( empty( $trimed ) ) {
+                $comment_data['name'] = $user->user_nicename;
+            }
+
         } else {
             $comment_data['name'] = get_comment_author( $comment->comment_ID );
         }

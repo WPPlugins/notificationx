@@ -29,9 +29,9 @@ class NotificationX_Helper {
                 $value = sanitize_email( $value );
                 break;
             default:
+                return $value;
                 break;
         }
-
         return $value;
     }
     /**
@@ -398,14 +398,31 @@ class NotificationX_Helper {
     }
 
     public static function bar_colored_themes(){
-
         return apply_filters('nx_bar_colored_themes', array(
             'theme-one'   => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/nx-bar-theme-3.jpg',
             'theme-two'   => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/nx-bar-theme-1.jpg',
             'theme-three' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/nx-bar-theme-2.jpg',
         ));
-
     }
+
+    public static function designs_for_review(){
+        return apply_filters('nxpro_wporg_themes', array(
+            'total-rated'     => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/total-rated.png',
+            'reviewed'     => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/reviewed.png',
+            'review_saying' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/saying-review.png',
+        ));
+    }
+
+    public static function designs_for_stats(){
+        return apply_filters('nxpro_stats_themes', array(
+            'today-download' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/today-download.png',
+            '7day-download'  => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/7day-download.png',
+            'actively_using' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/actively-using.png',
+            'total-download' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/total-download.png',
+        ));
+    }
+
+    
 
     public static function conversion_toggle(){
         return apply_filters('nx_conversion_toggle' , array(
@@ -438,7 +455,8 @@ class NotificationX_Helper {
                     $tag = str_replace( 'tag_', '', $value );
                     $template_string[ $key ] = "{{{$tag}}} ";
                 } else {
-                    if( isset( $template_string[ $key ] ) && ! empty( trim( $template_string[ $key ] ) ) ) {
+                    $trimed = isset( $template_string[ $key ] ) ? trim( $template_string[ $key ] ) : '';
+                    if( ! empty( $trimed ) ) {
                         $temp_val = trim( $template_string[ $key ] ) . ' ';
                     }
                     if( ! empty( $temp_val ) && strpos( $key, 'custom_' ) === 0 ) {
@@ -491,7 +509,6 @@ class NotificationX_Helper {
                 $new_template_str[ $j ] = $s_value;
             }
         }
-
         return $new_template_str;
     }
 
@@ -505,36 +522,95 @@ class NotificationX_Helper {
         if( empty( $settings ) ) {
             return 'press_bar';
         }
-    
-        $type = '';
-    
+        $type = 'press_bar';
         if( is_array( $settings ) ) {
             $new_array = [];
             global $new_array;
-            
             array_walk( $settings, 'NotificationX_Helper::remove_prefix'  );
             $settings = ( object ) $new_array;
         }
-    
-        switch( $settings->display_type ) {
-            case 'press_bar' : 
-                $type = $settings->display_type;
-            case 'comments' : 
-                $type = $settings->comments_source;
-                break;
-            case 'conversions' : 
-                $type = $settings->conversion_from;
-                break;
-            case 'reviews' : 
-                $type = $settings->reviews_source;
-                break;
-            case 'download_stats' : 
-                $type = $settings->stats_source;
-                break;
-            default: 
-                $type = $settings->display_type;
-                break;
+
+        $source_types = self::source_types();
+        if( array_key_exists( $settings->display_type, $source_types ) ) {
+            $type = $settings->{ $source_types[ $settings->display_type ] };
         }
         return $type;
+    }
+
+    public static function source_types(){
+        return apply_filters( 'nx_source_types', array( 
+            'press_bar'      => 'display_type',
+            'comments'       => 'comments_source',
+            'conversions'    => 'conversion_from',
+            'reviews'        => 'reviews_source',
+            'download_stats' => 'stats_source',
+        ));
+    }
+
+    public static function get_theme( $settings ){
+        if( empty( $settings ) ) {
+            return 'theme-one';
+        }
+        $theme = '';
+        if( is_array( $settings ) ) {
+            $new_array = [];
+            global $new_array;
+            array_walk( $settings, 'NotificationX_Helper::remove_prefix'  );
+            $settings = ( object ) $new_array;
+        }
+        $type = self::get_type( $settings );
+        $theme_sources = self::theme_sources();
+        if( array_key_exists( $type, $theme_sources ) ) {
+            if( is_array( $theme_sources[ $type ] ) ) {
+                $theme = $settings->{ $theme_sources[ $type ][ $settings->display_type ] };
+            } else {
+                $theme = $settings->{ $theme_sources[ $type ] };
+            }
+        }
+        return $theme;
+    }
+
+    public static function theme_sources(){
+        return apply_filters( 'nx_themes_types', array( 
+            'press_bar'   => 'bar_theme',
+            'wp_comments' => 'comment_theme',
+            'woocommerce' => 'theme',
+            'edd'         => 'theme',
+            'wp_reviews'  => 'wporg_theme',
+            'wp_stats'  => 'wpstats_theme',
+        ));
+    }
+
+    public static function get_template_key( $settings ){
+        if( empty( $settings ) ) {
+            return '';
+        }
+        $template = '';
+        if( is_array( $settings ) ) {
+            $new_array = [];
+            global $new_array;
+            array_walk( $settings, 'NotificationX_Helper::remove_prefix'  );
+            $settings = ( object ) $new_array;
+        }
+        $theme = self::get_theme( $settings );
+        $template_types = self::template_keys();
+        if( array_key_exists( $type, $theme_types ) ) {
+            if( is_array( $theme_types[ $type ] ) ) {
+                $template = $settings->{ $theme_types[ $type ][ $settings->display_type ] };
+            } else {
+                $template = $settings->{ $theme_types[ $type ] };
+            }
+        }
+        return $template;
+    }
+
+    public static function template_keys(){
+        return apply_filters( 'nx_template_keys', array( 
+            'wp_comments' => 'comments_template_new',
+            'woocommerce' => 'woo_template_new',
+            'edd'         => 'edd_template_new',
+            'wp_reviews'  => 'wp_reviews_template_new',
+            'wp_stats'  => 'wp_stats_template_new',
+        ));
     }
 }

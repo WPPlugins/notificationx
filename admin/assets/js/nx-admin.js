@@ -22,21 +22,30 @@
 	});
 
 	$( window ).load(function(){
+		$('.nx-preloader').fadeOut({
+			complete: function(){
+				$('.nx-metatab-inner-wrapper').fadeIn();
+			}
+		});
+
 		$('body').on('change', '#nx_meta_display_type', function(){
 			var type = $(this).val();
 			switch( type ) {
 				case 'conversions' : 
 					$('#nx_meta_conversion_from').trigger('change');
+					$('#nx_meta_advance_edit').trigger('change');
 					break;
 				case 'comments' : 
 					$('#nx_meta_comments_source').trigger('change');
+					$('#nx_meta_comment_advance_edit').trigger('change');
 					break;
 				case 'reviews' : 
 					$('#nx_meta_reviews_source').trigger('change');
-					$('.nx-wporg_theme .nx-single-theme-wrapper.nx-theme-selected').trigger('change');
+					$('#nx_meta_wporg_advance_edit').trigger('change');
 					break;
 				case 'download_stats' : 
 					$('#nx_meta_stats_source').trigger('change');
+					$('#nx_meta_wpstats_advance_edit').trigger('change');
 					$('.nx-wpstats_theme .nx-single-theme-wrapper.nx-theme-selected').trigger('change');
 					break;
 			}
@@ -69,7 +78,7 @@
 			switch( source ) {
 				case 'wp_reviews' : 
 					$('#nx_meta_wp_reviews_template_adv').trigger('change');
-					$('#nx_meta_wporg_advance_edit').trigger('change');
+					$('.nx-wporg_theme .nx-single-theme-wrapper.nx-theme-selected').trigger('change');
 					break;
 			}
 		});
@@ -79,7 +88,6 @@
 			switch( source ) {
 				case 'wp_stats' : 
 					$('#nx_meta_wp_stats_template_adv').trigger('change');
-					$('#nx_meta_wpstats_advance_edit').trigger('change');
 					break;
 			}
 		});
@@ -117,34 +125,24 @@
 		if( type === 'press_bar' ) {
 			return;
 		}
-
-		switch( type ) {
-			case 'download_stats' : 
-				themeID = $('#nx_meta_wpstats_theme').val();
-				source = $('#nx_meta_stats_source').val();
-				break;
-			case 'reviews' : 
-				themeID = $('#nx_meta_wporg_theme').val();
-				source = $('#nx_meta_reviews_source').val();
-				break;
-			case 'comments' : 
-				themeID = $('#nx_meta_comment_theme').val();
-				source = $('#nx_meta_comments_source').val();
-				break;
-			case 'conversions' : 
-				themeID = $('#nx_meta_theme').val();
-				source = $('#nx_meta_conversion_from').val();
-				break;
+		source = $('#nx_meta_' + notificationx.source_types[type]).val();
+		if( notificationx.theme_sources.hasOwnProperty( source ) ) {
+			if( typeof notificationx.theme_sources[ source ] === 'object' ) {
+				themeID = $( '#nx_meta_' + notificationx.theme_sources[ source ][ type ] ).val();
+			} else {
+				themeID = $( '#nx_meta_' + notificationx.theme_sources[ source ] ).val();
+			}
+		}
+		if( notificationx.template_keys.hasOwnProperty( source ) ) {
+			if( typeof notificationx.template_keys[ source ] === 'object' ) {
+				templateID = $( '#nx_meta_' + notificationx.template_keys[ source ][ type ] );
+			} else {
+				templateID = $( '#nx_meta_' + notificationx.template_keys[ source ] );
+			}
 		}
 
-		if( source == 'woocommerce' ) {
-			templateID = $('#nx_meta_woo_template_new');
-		} else {
-			templateID = $('#nx_meta_'+ source +'_template_new');
-		}
-
-		if( source == 'wp_comments' ) {
-			templateID = $('#nx_meta_comments_template_new');
+		if( templateID.length <= 0 ) {
+			return;
 		}
 
 		var templateDivID = templateID.attr('id');
@@ -153,7 +151,11 @@
 			templateID.find('input, select').each(function( i, item ){
 				var subKey = $( item ).data('subkey');
 				if( Object.keys( themeOBJ ).indexOf( subKey ) >= 0 ) {
-					$( item ).val( themeOBJ[ subKey ] ).trigger('change');
+					if( item.type === 'text' && item.nodeName === 'INPUT' ) {
+						$( item ).val( themeOBJ[ subKey ] );
+					} else {
+						$( item ).val( themeOBJ[ subKey ] ).trigger('change');
+					}
 				}
 			});
 		}
@@ -164,6 +166,31 @@
 
 		$('body').on('click', '.nx-single-theme-wrapper', function(){
 			$.notificationx.selectTheme( this )
+		});
+
+		//Advance Checkbox with SweetAlear
+		$('body').on('click', '.nx-adv-checkbox-wrap label', function( e ){
+			if( typeof $(this)[0].dataset.swal == 'undefined' ) {
+				return;
+			}
+			if( typeof $(this)[0].dataset.swal != 'undefined' ) {
+				e.preventDefault();
+			}
+			var premium_content = document.createElement("p");
+			var premium_anchor = document.createElement("a");
+				
+			premium_anchor.setAttribute( 'href', 'https://notificationx.com' );
+			premium_anchor.innerText = 'Premium';
+			premium_anchor.style.color = 'red';
+			premium_content.innerHTML = 'You need to upgrade to the <strong>'+ premium_anchor.outerHTML +' </strong> Version to use this feature';
+			
+			swal({
+				title     : "Opps...",
+				content   :  premium_content,
+				icon      : "warning",
+				buttons   : [false, "Close"],
+				dangerMode: true,
+			});
 		});
 
 		/**
@@ -228,20 +255,41 @@
 	 * enabling and disabling the notificationXs
 	 */
 	$.notificationx.enabledDisabled = function(){
-		$('.wp-list-table .column-notification_status img').off('click').on('click', function(e) {
+		$('.nx-admin-status label').on('click', function(e) {
             e.stopPropagation();
-            var $this       = $(this),
-                isActive    = $this.attr('src').indexOf('active1.png') >= 0,
-                postID      = $this.data('post'),
-                nonce       = $this.data('nonce');
+            var $this    = $(this),
+                postID   = $this.data('post'),
+                nonce    = $this.data('nonce'),
+                siblings = $this.siblings('input'),
+                $swal     = $this.data('swal'),
+				isActive = siblings.is(':checked');
+				
+			if( $swal ) {
+				var premium_content = document.createElement("p");
+				var premium_anchor = document.createElement("a");
+					
+				premium_anchor.setAttribute( 'href', 'https://wpdeveloper.net/in/notificationx-pro' );
+				premium_anchor.innerText = 'Premium';
+				premium_anchor.style.color = 'red';
+				premium_content.innerHTML = 'You need to upgrade to the <strong>'+ premium_anchor.outerHTML +' </strong> Version to use multiple notification for same type.';
+				
+				swal({
+					title     : "Opps...",
+					content   :  premium_content,
+					icon      : "warning",
+					buttons   : [false, "Close"],
+					dangerMode: true,
+				});
+				return;
+			}
 
             if ( isActive ) {
-                $this.attr('src', $this.attr('src').replace('active1.png', 'active0.png'));
-                $this.attr('title', 'Inactive').attr('alt', 'Inactive');
+                $this.siblings('.nx-admin-status-title.nxast-enable').removeClass('active');
+                $this.siblings('.nx-admin-status-title.nxast-disable').addClass('active');
             } else {
-                $this.attr('src', $this.attr('src').replace('active0.png', 'active1.png'));
-                $this.attr('title', 'Active').attr('alt', 'Active');
-            }
+                $this.siblings('.nx-admin-status-title.nxast-disable').removeClass('active');
+                $this.siblings('.nx-admin-status-title.nxast-enable').addClass('active');
+			}
 
             $.ajax({
                 type: 'post',
@@ -250,19 +298,12 @@
                     action: 'notifications_toggle_status',
                     post_id: postID,
                     nonce: nonce,
-                    status: isActive ? 'inactive' : 'active'
+					status: isActive ? 'inactive' : 'active',
+					url : window.location.href
                 },
                 success: function(res) {
                     if ( res !== 'success' ) {
-                        alert( res );
-                        isActive = $this.attr('src').indexOf('active1.png') >= 0;
-                        if ( isActive ) {
-                            $this.attr('src', $this.attr('src').replace('active1.png', 'active0.png'));
-                            $this.attr('title', 'Inactive').attr('alt', 'Inactive');
-                        } else {
-                            $this.attr('src', $this.attr('src').replace('active0.png', 'active1.png'));
-                            $this.attr('title', 'Active').attr('alt', 'Active');
-                        }
+                        window.location.href = window.location.href;
                     }
                 }
             });

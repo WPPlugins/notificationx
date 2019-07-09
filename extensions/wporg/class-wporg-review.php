@@ -36,13 +36,15 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
 
     public function settings_by_theme( $data ){
         $data['nx_meta_wp_reviews_template_new'] = array(
-            'theme-two' => array(
+            'reviewed' => array(
                 'first_param' => 'tag_username',
                 'third_param' => 'tag_plugin_name',
+                'second_param' => 'just reviewed',
                 'fourth_param' => 'tag_rating',
             ),
-            'theme-one' => array(
+            'total-rated' => array(
                 'first_param' => 'tag_rated',
+                'second_param' => 'people rated',
                 'third_param' => 'tag_plugin_name',
                 'fourth_param' => 'tag_rating',
             )
@@ -54,7 +56,6 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
     public function template_string_by_theme( $template, $old_template, $posts_data ){
         if( $posts_data['nx_meta_display_type'] === 'reviews' && $posts_data['nx_meta_reviews_source'] === $this->type ) {
             $theme = $posts_data['nx_meta_wporg_theme'];
-
             switch( $theme ) {
                 case 'review_saying': 
                     $template = NotificationX_Helper::regenerate_the_theme( $old_template, array( 'br_before' => [ 'fifth_param', 'sixth_param' ] ) );
@@ -69,8 +70,8 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
         return $template;
     }
 
-    public function fallback_data( $data, $saved_data, $type ){
-        if( $type !== $this->type ) {
+    public function fallback_data( $data, $saved_data, $settings ){
+        if( NotificationX_Helper::get_type( $settings ) !== $this->type ) {
             return $data;
         }
         if( isset( $data['name'] ) ) {
@@ -97,13 +98,11 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
     }
 
     public function notification_image( $image_data, $data, $settings ){
-        if( $settings->display_type != 'reviews' || $settings->reviews_source != $this->type ) { 
+    if( $settings->display_type != 'reviews' || $settings->reviews_source != $this->type ) { 
             return $image_data;
         }
 
-        // dump( $data ); die;
-
-        $avatar = $image_url =  '';
+        $avatar = $image_url = $alt_title =  '';
         switch( $settings->show_notification_image ) {
             case 'product_image' : 
                 $image_url = $data['icons']['2x'];
@@ -115,7 +114,10 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
                 }
                 break;
         }
-        $alt_title = isset( $data['username'] ) ? $data['username'] : $data['plugin_name'];
+
+        $alt_title = isset( $data['plugin_name'] ) ? $data['plugin_name'] : '';
+        $alt_title = empty( $alt_title ) && isset( $data['username'] ) ? $data['username'] : $alt_title;
+
         $image_data['url'] = $image_url;
         $image_data['alt'] = $alt_title;
 
@@ -128,7 +130,7 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
 
     public function save_post( $post_id ) {
         $this->update_data( $post_id );
-		NotificationX_Cron::set_cron( $post_id );
+		NotificationX_Cron::set_cron( $post_id, 'nx_wp_review_interval' );
     }
 
     public function update_data( $post_id ){
@@ -169,7 +171,7 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
         if( $display_type === $this->type ) {
             $design = NotificationX_Admin::get_post_meta( intval( $id ), 'wporg_theme', true );
             $saved_data = NotificationX_Admin::get_post_meta( intval( $id ), $this->meta_key, true );
-            if( $design === 'theme-one' ) {
+            if( $design === 'total-rated' ) {
                 $new_data['rated'] = isset( $saved_data['ratings'] ) ? $saved_data['ratings']['5'] : '';
                 $new_data['rating'] = '5';
                 unset( $saved_data['reviews'] );
@@ -177,8 +179,9 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
                 $new_data['icons'] = isset( $saved_data['icons'] ) ? $saved_data['icons'] : '';
                 $new_data['plugin_name'] = isset( $saved_data['name'] ) ? $saved_data['name'] : '';
                 if( $product_type == 'plugin' && isset( $saved_data['slug'] ) ) {
+                    //TODO: Its has to be specific comments link.
                     $new_data['link'] = 'https://wordpress.org/plugins/' . $saved_data['slug'];
-                } 
+                }
                 $data[ $this->type ] = array( $new_data );
             } else {
                 $data[ $this->type ] = isset( $saved_data['reviews'] ) ? $saved_data['reviews'] : array();
@@ -212,16 +215,14 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
 
     public function cache_duration( $schedules ) {
         $custom_duration = NotificationX_DB::get_settings( 'reviews_cache_duration' );
-
         if ( ! $custom_duration || empty( $custom_duration ) ) {
-            $custom_duration = 45;
+            $custom_duration = 3;
+        }
+        if ( $custom_duration < 3 ) {
+            $custom_duration = 2;
         }
 
-        if ( $custom_duration < 5 ) {
-            $custom_duration = 5;
-        }
-
-        $schedules['nx_cache_interval'] = array(
+        $schedules['nx_wp_review_interval'] = array(
             'interval'	=> $custom_duration * 60,
             'display'	=> sprintf( __('Every %s minutes', 'notificationx'), $custom_duration )
         );
@@ -249,6 +250,7 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
 
         $fields['wp_reviews_template_new'] = array(
             'type'     => 'template',
+            'builder_hidden' => true,
             'fields' => array(
                 'first_param' => array(
                     'type'     => 'select',
@@ -299,7 +301,7 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
                     'options'  => array(
                         'tag_rating'      => __('Rating' , 'notificationx'),
                         'tag_time'        => __('Definite Time' , 'notificationx'),
-                        'sometime'        => __('Sometimes ago' , 'notificationx'),
+                        'tag_sometime'        => __('Sometimes ago' , 'notificationx'),
                     ),
                     'default' => 'tag_rating'
                 ),
@@ -310,6 +312,7 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
 
         $fields['review_saying_template_new'] = array(
             'type'     => 'template',
+            'builder_hidden' => true,
             'fields' => array(
                 'first_param' => array(
                     'type'     => 'select',
@@ -381,22 +384,7 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
             'priority'    => 84,
             'button_text' => __('Advance Template' , 'notificationx'),
             'side'        => 'right',
-            'dependency'  => array(
-                1 => array(
-                    'fields' => [ 'wp_reviews_template' ]
-                )
-            ),
-        );
-
-        $fields['wp_reviews_template'] = array(
-            'type'     => 'template',
-            'priority' => 85,
-            'defaults' => [
-                __('{{username}} recently reviewed', 'notificationx'), '{{plugin_name}}', '{{time}}'
-            ],
-            'variables' => [
-                '{{username}}', '{{plugin_name}}', '{{title}}', '{{time}}'
-            ],
+            'swal'        => true,
         );
         
         return $fields;
@@ -411,13 +399,13 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
                 'wporg_theme' => array(
                     'type'      => 'theme',
                     'priority'	=> 3,
-                    'default'	=> 'theme-one',
-                    'options'   => $this->themes(),
+                    'default'	=> 'total-rated',
+                    'options'   => NotificationX_Helper::designs_for_review(),
                     'hide' => [
-                        'theme-one' => [
+                        'total-rated' => [
                             'fields' => ['review_saying_template_new']
                         ],
-                        'theme-two' => [
+                        'reviewed' => [
                             'fields' => ['review_saying_template_new']
                         ],
                         'review_saying' => [
@@ -428,10 +416,10 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
                         'review_saying' => [
                             'fields' => ['review_saying_template_new']
                         ],
-                        'theme-two' => [
+                        'reviewed' => [
                             'fields' => ['wp_reviews_template_new']
                         ],
-                        'theme-one' => [
+                        'total-rated' => [
                             'fields' => ['wp_reviews_template_new']
                         ],
                     ],
@@ -582,9 +570,8 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
     public function add_builder_fields( $options ){
         $fields = $this->get_fields();
         $sections = $this->get_sections();
-        unset( $fields[ $this->template ] );
-        unset( $fields[ $this->template . '_new' ] );
-        unset( $fields[ $this->template . '_adv' ] );
+        unset( $fields[ 'wp_reviews_template' ] );
+        unset( $fields[ 'wp_reviews_template_adv' ] );
         unset( $sections['wporg_design'] );
         unset( $sections['wporg_themes']['fields']['wporg_advance_edit'] );
         unset( $sections['wporg_typography'] );
@@ -662,7 +649,7 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
         $sections = array_keys( $sections );
         $fields = array_keys( $fields );
 
-        $options['dependency'][ $this->type ]['fields'] = $fields;
+        $options['dependency'][ $this->type ]['fields'] = array_merge( $fields, array( 'show_notification_image' ) );
         $options['dependency'][ $this->type ]['sections'] = $sections;
 
         return $options;
@@ -681,14 +668,6 @@ class NotificationXPro_WPOrgReview_Extension extends NotificationX_Extension {
         $old_fields = [];
         $options['source_tab']['sections']['config']['fields']['reviews_source']['dependency'][ $this->type ]['fields'] = array_keys( $fields );
         return $options;
-    }
-
-    public function themes(){
-        return apply_filters('nxpro_wporg_themes', array(
-            'theme-two'     => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/reviewed.png',
-            'review_saying' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/saying-review.png',
-            'theme-one'   => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/total-rated.png',
-        ));
     }
 
     public function frontend_html( $data = [], $settings = false, $args = [] ){

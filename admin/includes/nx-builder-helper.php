@@ -183,14 +183,26 @@ function notificationx_builder_args() {
                             ),
                             'show_on_display'  => array(
                                 'type'      => 'select',
-                                'label'     => __('Display' , 'notificationx'),
+                                'label'     => __('Display For' , 'notificationx'),
                                 'priority'	=> 200,
                                 'options'   => [
-                                    'always'          => __('Always' , 'notificationx'),
+                                    'always'          => __('Everyone' , 'notificationx'),
                                     'logged_out_user' => __('Logged Out User' , 'notificationx'),
                                     'logged_in_user'  => __('Logged In User' , 'notificationx'),
                                 ],
-                            )
+                            ),
+                            'show_notification_image'  => array(
+                                'type'           => 'select',
+                                'builder_hidden' => true,
+                                'label'          => __('Image' , 'notificationx'),
+                                'priority'       => 201,
+                                'defualt'        => 'product_image',
+                                'options'        => apply_filters('nx_show_image_options', array(
+                                    'product_image' => __('Product Image' , 'notificationx'),
+                                    'gravatar'      => __('Gravatar' , 'notificationx'),
+                                    'none'          => __('None' , 'notificationx'),
+                                )),
+                            ),
                         ),
                     ),
                 )

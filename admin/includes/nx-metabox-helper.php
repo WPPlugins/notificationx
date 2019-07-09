@@ -199,21 +199,21 @@ function notificationx_metabox_args(){
                                 'description'	=> 'px',
                             ),
                             'border_style' => array(
-                                'type'      => 'select',
-                                'label'     => __('Border Style' , 'notificationx'),
-                                'priority'	=> 25,
-                                'default'	=> 'solid',
-                                'options'	=> [
-                                    'solid' => __('Solid', 'notificationx'),
+                                'type'     => 'select',
+                                'label'    => __('Border Style' , 'notificationx'),
+                                'priority' => 25,
+                                'default'  => 'solid',
+                                'options'  => [
+                                    'solid'  => __('Solid', 'notificationx'),
                                     'dashed' => __('Dashed', 'notificationx'),
                                     'dotted' => __('Dotted', 'notificationx'),
                                 ],
                             ),
                             'border_color' => array(
-                                'type'      => 'colorpicker',
-                                'label'     => __('Border Color' , 'notificationx'),
-                                'priority'	=> 30,
-                                'default'	=> ''
+                                'type'     => 'colorpicker',
+                                'label'    => __('Border Color' , 'notificationx'),
+                                'priority' => 30,
+                                'default'  => ''
                             ),
                         )
                     ),
@@ -555,6 +555,7 @@ function notificationx_metabox_args(){
                                 'label'     => __('Image' , 'notificationx'),
                                 'priority'	=> 15,
                                 'options'   => apply_filters('nx_show_image_options', array(
+                                    'product_image' => __('Product Image' , 'notificationx'),
                                     'gravatar'      => __('Gravatar' , 'notificationx'),
                                     'none'          => __('None' , 'notificationx'),
                                 )),
@@ -597,10 +598,10 @@ function notificationx_metabox_args(){
                             ),
                             'show_on_display'  => array(
                                 'type'      => 'select',
-                                'label'     => __('Display' , 'notificationx'),
+                                'label'     => __('Display For' , 'notificationx'),
                                 'priority'	=> 200,
                                 'options'   => [
-                                    'always'          => __('Always' , 'notificationx'),
+                                    'always'          => __('Everyone' , 'notificationx'),
                                     'logged_out_user' => __('Logged Out User' , 'notificationx'),
                                     'logged_in_user'  => __('Logged In User' , 'notificationx'),
                                 ],

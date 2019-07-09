@@ -37,12 +37,11 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
     public function template_string_by_theme( $template, $old_template, $posts_data ){
         if( $posts_data['nx_meta_display_type'] === 'download_stats' && $posts_data['nx_meta_stats_source'] === $this->type ) {
             $theme = $posts_data['nx_meta_wpstats_theme'];
-
             switch( $theme ) {
-                case 'theme-one' : 
+                case 'today-download' : 
                     $template = NotificationX_Helper::regenerate_the_theme( $old_template, array( 'br_before' => [ 'second_param', 'fourth_param' ] ) );
                     break;
-                case 'theme-two' : 
+                case '7day-download' : 
                     $template = NotificationX_Helper::regenerate_the_theme( $old_template, array( 'br_before' => [ 'second_param', 'fourth_param' ] ) );
                     break;
                 case 'actively_using' : 
@@ -62,28 +61,27 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
 
     public function settings_by_theme( $data ){
         $data['nx_meta_wp_stats_template_new'] = array(
-            'theme-one' => array(
+            'today-download' => array(
                 'first_param' => 'tag_name',
                 'third_param' => 'tag_today',
                 'fourth_param' => 'tag_today_text',
             ),
-            'theme-two' => array(
+            '7day-download' => array(
                 'first_param' => 'tag_name',
                 'third_param' => 'tag_last_week',
                 'fourth_param' => 'tag_last_week_text',
             ),
-            'theme-four' => array(
+            'total-download' => array(
                 'first_param' => 'tag_name',
                 'third_param' => 'tag_all_time',
                 'fourth_param' => 'tag_all_time_text',
             )
         );
-
         return $data;
     }
 
-    public function fallback_data( $data, $saved_data, $type ){
-        if( $type !== $this->type ) {
+    public function fallback_data( $data, $saved_data, $settings ){
+        if( NotificationX_Helper::get_type( $settings ) !== $this->type ) {
             return $data;
         }      
         if( isset( $data['name'] ) ) {
@@ -118,9 +116,10 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
         if( $settings->display_type != 'download_stats' || $settings->stats_source != $this->type ) { 
             return $image_data;
         }
-    
-        $avatar = '';
-        $alt_title = isset( $data['name'] ) ? $data['name'] : $data['title'];
+
+        $avatar = $alt_title = '';
+        $alt_title = isset( $data['title'] ) ? $data['title'] : '';
+        $alt_title = empty( $alt_title ) && isset( $data['name'] ) ? $data['name'] : $alt_title;
 
         if( isset( $data['icons'] ) && $settings->wp_stats_product_type === 'plugin' ) {
             $avatar = $data['icons']['2x'];
@@ -129,7 +128,7 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
         if( isset( $data['screenshot_url'] ) && $settings->wp_stats_product_type === 'theme' ) {
             $avatar = $data['screenshot_url'];
         }
-
+        
         $image_data['url'] = $avatar;
         $image_data['alt'] = $alt_title;
 
@@ -142,7 +141,7 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
 
     public function save_post( $post_id ) {
         $this->update_data( $post_id );
-		NotificationX_Cron::set_cron( $post_id );
+		NotificationX_Cron::set_cron( $post_id, 'nx_wp_stats_interval' );
     }
 
     public function update_data( $post_id ){
@@ -173,14 +172,9 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
         if( ! $id ) {
             return $data;
         }
+
         $data[ $this->type ] = NotificationX_Admin::get_post_meta( intval( $id ), $this->meta_key, true );
         return $data;
-    }
-
-    private function member( $data, $title ){
-        $member['link'] = '';
-        
-        return $member;
     }
 
     public function get_plugins_data( $post_id ) {
@@ -217,20 +211,19 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
 
     public function cache_duration( $schedules ) {
         $custom_duration = NotificationX_DB::get_settings( 'download_stats_cache_duration' ); 
-
         if ( ! $custom_duration || empty( $custom_duration ) ) {
-            $custom_duration = 45;
-        }
-
-        if ( $custom_duration < 3 ) {
             $custom_duration = 3;
         }
-
-        $schedules['nx_cache_interval'] = array(
+        
+        if ( $custom_duration < 3 ) {
+            $custom_duration = 2;
+        }
+        
+        $schedules['nx_wp_stats_interval'] = array(
             'interval'	=> $custom_duration * 60,
             'display'	=> sprintf( __('Every %s minutes', 'notificationx'), $custom_duration )
         );
-
+        
         return $schedules;
     }
 
@@ -255,6 +248,7 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
 
         $fields['wp_stats_template_new'] = array(
             'type'     => 'template',
+            'builder_hidden' => true,
             'fields' => array(
                 'first_param' => array(
                     'type'     => 'select',
@@ -339,6 +333,7 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
 
         $fields['actively_using_template_new'] = array(
             'type'     => 'template',
+            'builder_hidden' => true,
             'fields' => array(
                 'first_param' => array(
                     'type'     => 'select',
@@ -411,25 +406,11 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
 
         $fields['wp_stats_template_adv'] = array(
             'type'        => 'adv_checkbox',
+            'builder_hidden' => true,
             'priority'    => 84,
             'button_text' => __('Advance Template' , 'notificationx'),
             'side'        => 'right',
-            'dependency'  => array(
-                1 => array(
-                    'fields' => [ 'wp_stats_template' ]
-                )
-            ),
-        );
-
-        $fields['wp_stats_template'] = array(
-            'type'     => 'template',
-            'priority' => 85,
-            'defaults' => [
-                __('{{name}}', 'notificationx'), 'has been downloaded {{all_time}} times', 'Why not you?'
-            ],
-            'variables' => [
-                '{{name}}', '{{today}}', '{{last_week}}', '{{yesterday}}', '{{all_time}}', '{{active_installs}}'
-            ],
+            'swal'        => true,
         );
         
         return $fields;
@@ -444,16 +425,16 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
                 'wpstats_theme' => array(
                     'type'      => 'theme',
                     'priority'	=> 3,
-                    'default'	=> 'theme-one',
-                    'options'   => $this->themes(),
+                    'default'	=> 'today-download',
+                    'options'   => NotificationX_Helper::designs_for_stats(),
                     'hide' => [
-                        'theme-two' => [
+                        'today-download' => [
                             'fields' => ['actively_using_template_new']
                         ],
-                        'theme-four' => [
+                        '7day-download' => [
                             'fields' => ['actively_using_template_new']
                         ],
-                        'theme-one' => [
+                        'total-download' => [
                             'fields' => ['actively_using_template_new']
                         ],
                         'actively_using' => [
@@ -464,13 +445,13 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
                         'actively_using' => [
                             'fields' => ['actively_using_template_new']
                         ],
-                        'theme-two' => [
+                        'today-download' => [
                             'fields' => ['wp_stats_template_new']
                         ],
-                        'theme-four' => [
+                        '7day-download' => [
                             'fields' => ['wp_stats_template_new']
                         ],
-                        'theme-one' => [
+                        'total-download' => [
                             'fields' => ['wp_stats_template_new']
                         ],
                     ],
@@ -621,10 +602,8 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
     public function add_builder_fields( $options ){
         $fields = $this->get_fields();
         $sections = $this->get_sections();
-        unset( $fields[ $this->template ] );
-        unset( $fields[ $this->template . '_new' ] );
-        unset( $fields[ $this->template . '_adv' ] );
-        unset( $fields['actively_using_template_new'] );
+        unset( $fields[ 'wp_stats_template' ] );
+        unset( $fields[ 'wp_stats_template_adv' ] );
         unset( $sections['wpstats_theme_design'] );
         unset( $sections['wpstats_themes']['fields']['wpstats_advance_edit'] );
         unset( $sections['wpstats_theme_typography'] );
@@ -721,15 +700,6 @@ class NotificationXPro_WPOrgStats_Extension extends NotificationX_Extension {
         $old_fields = [];
         $options['source_tab']['sections']['config']['fields']['stats_source']['dependency'][ $this->type ]['fields'] = array_keys( $fields );
         return $options;
-    }
-
-    public function themes(){
-        return apply_filters('nxpro_stats_themes', array(
-            'theme-one' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/today-download.png',
-            'theme-two' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/7day-download.png',
-            'actively_using' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/actively-using.png',
-            'theme-four' => NOTIFICATIONX_ADMIN_URL . 'assets/img/themes/wporg/total-download.png',
-        ));
     }
 
     public function frontend_html( $data = [], $settings = false, $args = [] ){

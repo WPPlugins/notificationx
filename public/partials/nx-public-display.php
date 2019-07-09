@@ -12,25 +12,7 @@
  * @subpackage NotificationX/public/partials
  */
 $type = $extension_name = $key = '';
-
-switch( $settings->display_type ) {
-    case 'press_bar' : 
-        $type = $extension_name = $key = $settings->display_type;
-        break;
-    case 'comments' : 
-        $type = $extension_name = $key = $settings->comments_source;
-        break;
-    case 'conversions' : 
-        $type = $extension_name = $key = $settings->conversion_from;
-        break;
-    case 'reviews' : 
-        $type = $extension_name = $key = $settings->reviews_source;
-        break;
-    case 'download_stats' : 
-        $type = $extension_name = $key = $settings->stats_source;
-        break;
-}
-
+$type = $extension_name = $key = NotificationX_Helper::get_type( $settings );
 $data = apply_filters('nx_fields_data', $data, $settings->id );
 
 /**
@@ -52,7 +34,9 @@ if( $settings->display_type == 'conversions' && $settings->conversion_from == 'c
 
 if( ! empty( $data[ $key ] ) ) {
     $new_data = apply_filters( 'nx_filtered_data', NotificationX_Helper::sortBy( $data[ $key ], $key ), $settings );
-    
+    if( ! is_array( $new_data ) ) {
+        return;
+    }
     foreach( $new_data as $value ) {
         /**
          * It will break the loop when the 
@@ -63,7 +47,6 @@ if( ! empty( $data[ $key ] ) ) {
                 break;
             }
         }
-
         echo get_extension_frontend( $extension_name, $value, $settings );
     }
 }

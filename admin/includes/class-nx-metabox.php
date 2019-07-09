@@ -21,7 +21,7 @@ class NotificationX_MetaBox {
 
     public function finalize_builder( $id, $tab ){
         if( $id === 'finalize_tab' ) {
-            echo __( 'You are about to publish <strong class="finalize_notificationx_name"></strong>. You can rename this and edit everything whenever you want from <a href="'. admin_url('edit.php?post_type=notificationx') .'">NotificationX</a> Page.', 'notificationx' );
+            echo __( 'You are about to publish <strong class="finalize_notificationx_name"></strong>. You can rename this and edit everything whenever you want from <a href="'. admin_url('admin.php?page=nx-admin') .'">NotificationX</a> Page.', 'notificationx' );
         }
     }
 
@@ -60,8 +60,9 @@ class NotificationX_MetaBox {
     }
 
     public static function render_meta_field( $key = '', $field = [], $value = '', $idd = null ) {
+        global $pagenow;
         $post_id   = self::$post_id;
-        $attrs = '';
+        $attrs = $wrapper_attrs = '';
         if( ! is_null( $idd ) ){
             $post_id   = $idd;
         }
@@ -100,6 +101,10 @@ class NotificationX_MetaBox {
 
         if( isset( $field['tab'] ) && $file_name == 'select' ) {
             $attrs .= ' data-tab="' . esc_attr( json_encode( $field['tab'] ) ) . '"';
+        }
+
+        if( isset( $field['builder_hidden'] ) && $field['builder_hidden'] && $pagenow == 'admin.php' ) {
+            $row_class .= ' nx-builder-hidden';
         }
 
         include NOTIFICATIONX_ADMIN_DIR_PATH . 'partials/nx-field-display.php';
@@ -200,7 +205,10 @@ class NotificationX_MetaBox {
          * Save all meta!
          */ 
         self::save_data( $_POST, $post_id);
-        do_action('notificationx_save_post'); 
+        do_action('notificationx_save_post');
+        // TODO: have to redirect main admin page.
+        // $current_url = admin_url('admin.php?page=nx-admin');
+		// wp_safe_redirect( $current_url, 200 );
     }
 
     protected static function template_generate( $main_template, $posts_data = [] ){
@@ -231,18 +239,27 @@ class NotificationX_MetaBox {
                 }
             }
 
-            if( strpos( $field_id, 'template_new', -12 ) !== false && strpos( $field_id, 'template_new', -12 ) >= 0 ) {
+            if( strrpos( $field_id, 'template_new' ) !== false && strrpos( $field_id, 'template_new' ) >= 0 ) {
                 $template_string = self::template_generate( $posts[ $field_id ], $posts );
                 update_post_meta( $post_id, "_{$field_id}_string", $template_string );
             }
             update_post_meta( $post_id, "_{$field_id}", $value );
             $data[ "_{$field_id}" ] = $new_settings->{ $name } = $value;
         }
-        update_post_meta( $post_id, '_nx_meta_active_check', true );
+
+        $type = NotificationX_Helper::get_type( $posts );
+        if( $type != 'press_bar' ) {
+            $is_created = NotificationX_Extension::is_enabled( $type );
+            $is_created = $is_created == true ? false : true;
+            $is_created = apply_filters( 'nx_enable_notificationx', $is_created );
+        } else {
+            $is_created = true;
+        }
+
+        update_post_meta( $post_id, '_nx_meta_active_check', $is_created );
 
         $d_type = get_post_meta( $post_id, '_nx_meta_current_data_ready_for', true );
 
-        $type = NotificationX_Helper::get_type( $posts );
 
         if( self::check_any_changes( $old_settings, $new_settings ) ) {
             do_action( 'nx_get_conversions_ready', $type, $data );
@@ -302,18 +319,19 @@ class NotificationX_MetaBox {
 
             if( isset( $field['type'] ) && $field['type'] == 'template' ) {
                 $default    = isset( $field['defaults'] ) ? $field['defaults'] : [];
-
-                if( strpos( $name, 'template_new', -12 ) >= 0 && metadata_exists( 'post', $id, "_{$field_id}_string" ) ) {
+                if( strrpos( $name, 'template_new' ) >= 0 && metadata_exists( 'post', $id, "_{$field_id}_string" ) ) {
                     $value  = get_post_meta( $id, "_{$field_id}_string", true );
                     $settings->{ "{$name}_string" } = $value;
+                } else {
+                    $value  = get_post_meta( $id, "_{$field_id}", true );
+                    $settings->{ "{$name}" } = $value;
                 }
-
-            }
-
-            if ( metadata_exists( 'post', $id, "_{$field_id}" ) ) {
-                $value  = get_post_meta( $id, "_{$field_id}", true );
             } else {
-                $value  = $default;
+                if ( metadata_exists( 'post', $id, "_{$field_id}" ) ) {
+                    $value  = get_post_meta( $id, "_{$field_id}", true );
+                } else {
+                    $value  = $default;
+                }
             }
 
             $settings->{$name} = $value;
