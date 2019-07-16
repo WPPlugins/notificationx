@@ -69,12 +69,6 @@ class NotificationX_Extension {
         }
 
         $this->template_name = $template;
-
-        /**
-         * Get all Active Notification Items
-         */
-        self::$active_items = NotificationX_Admin::get_active_items();
-        self::$enabled_types = NotificationX_Admin::get_enabled_types();
     }
 
     public function template_name( $data ){
@@ -85,14 +79,6 @@ class NotificationX_Extension {
         return $data;
     }
     /**
-     * This function is responsible for making hide option.
-     *
-     * @return void
-     */
-    // public function hide_field(){
-        // add_filter( 'nx_display_types_hide_data', array( $this, 'hide_fields' ) );
-    // }
-    /**
      * this function is responsible for check a type of notification is created or not
      *
      * @param string $type
@@ -101,6 +87,10 @@ class NotificationX_Extension {
     public static function is_created( $type = '' ){
         if( empty( $type ) ) {
             return false;
+        }
+
+        if( empty( self::$active_items ) ) {
+            self::$active_items = NotificationX_Public::get_active_items();
         }
 
         if( ! empty( self::$active_items ) ) {
@@ -126,6 +116,12 @@ class NotificationX_Extension {
             'woocommerce',
             'edd',
         );
+
+        self::$enabled_types = NotificationX_Admin::$enabled_types;
+        if( empty( self::$enabled_types ) ) {
+            self::$enabled_types = NotificationX_Admin::get_enabled_types();
+        }
+
         foreach( $types as $type ) {
             if( in_array( $type, array_keys( self::$enabled_types ) ) ) {
                 return true;
@@ -235,7 +231,7 @@ class NotificationX_Extension {
         }
     }
 
-    protected function notEmpty( $key, $data ){
+    public static function notEmpty( $key, $data ){
         if( isset( $data[ $key ] ) ) {
             if( ! empty( $data[ $key ] ) ) {
                 return true;
@@ -256,6 +252,7 @@ class NotificationX_Extension {
             return;
         }
 
+        $raw_data = $data;
         array_walk( $data, array( $this, 'trimed' ) );
         $this->defaults = apply_filters('nx_fallback_data', array(), $data, $settings );
         $data = array_merge( $data, $this->defaults );
@@ -295,7 +292,7 @@ class NotificationX_Extension {
 
         $output = '';
         $unique_id = uniqid( 'notificationx-' ); 
-        $image_data = self::get_image_url( $data, $settings );
+        $image_data = self::get_image_url( $raw_data, $settings );
         $output .= '<div id="'. esc_attr( $unique_id ) .'" class="'. implode( ' ', $frontend_classes['wrapper'] ) .'">';
             $output .= apply_filters( 'nx_frontend_before_html', '', $settings );
             $file = apply_filters( 'nx_frontend_before_inner', '', $settings->themeName );
@@ -304,7 +301,8 @@ class NotificationX_Extension {
             }
             $output .= '<div class="'. implode( ' ', $frontend_classes['inner'] ) .'">';
                 if( $image_data ) :
-                    $output .= '<div class="notificationx-image">';
+                    $img_attr = isset( $image_data['attr'] ) ? implode( ' ', $image_data['attr'] ) : '';
+                    $output .= '<div class="notificationx-image" '. $img_attr .'>';
                         $output .= '<img class="'. implode( ' ', $frontend_classes['image'] ) .'" src="'. $image_data['url'] .'" alt="'. esc_attr( $image_data['alt'] ) .'">';
                     $output .= '</div>';
                 endif;
@@ -458,7 +456,6 @@ class NotificationX_Extension {
                                     get_post_thumbnail_id( $data['product_id'] ), '_nx_notification_thumb', false 
                                 );
                                 $image_url = is_array( $product_image ) ? $product_image[0] : '';
-                                var_dump( $image_url );
                             }
                         }
                         if( $settings->conversion_from == 'custom_notification' ) {
@@ -507,13 +504,8 @@ class NotificationX_Extension {
 
     public function template_string_by_theme( $template, $old_template, $posts_data ){
         if( NotificationX_Helper::get_type( $posts_data ) === $this->type ) {
-            $theme = NotificationX_Helper::get_theme( $posts_data );
             $breaks_data = apply_filters( 'nx_theme_breaks_data', array( 'br_before' => [ 'third_param', 'fourth_param' ] ));
-            switch( $theme ) {
-                default : 
-                    $template = NotificationX_Helper::regenerate_the_theme( $old_template, $breaks_data );
-                    break;
-            }
+            $template = NotificationX_Helper::regenerate_the_theme( $old_template, $breaks_data );
             return $template;
         }
         return $template;

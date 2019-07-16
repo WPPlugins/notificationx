@@ -16,19 +16,6 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
         add_filter( 'nx_notification_link', array( $this, 'notification_link' ), 10, 2 );
     }
 
-    public function template_string_by_theme( $template, $old_template, $posts_data ){
-        if( NotificationX_Helper::get_type( $posts_data ) === $this->type ) {
-            $theme = $posts_data['nx_meta_comment_theme'];
-            switch( $theme ) {
-                default : 
-                $template = NotificationX_Helper::regenerate_the_theme( $old_template, array( 'br_before' => [ 'third_param', 'fourth_param' ] ) );
-                break;
-            }
-            return $template;
-        }
-        return $template;
-    }
-
     public function fallback_data( $data, $saved_data, $settings ){
         if( NotificationX_Helper::get_type( $settings ) !== $this->type ) {
             return $data;
@@ -67,7 +54,7 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
         }
         add_action( 'comment_post', array( $this, 'post_comment' ), 10, 2 );
         add_action( 'trash_comment', array( $this, 'delete_comment' ), 10, 2 );
-        add_action( 'delete_comment', array( $this, 'delete_comment' ), 10, 2 );
+        add_action( 'deleted_comment', array( $this, 'delete_comment' ), 10, 2 );
         add_action( 'transition_comment_status', array( $this, 'transition_comment_status' ), 10, 3 );
     }
     /**
@@ -327,12 +314,12 @@ class NotificationX_WP_Comments_Extension extends NotificationX_Extension {
      * @return void
      */
     public function delete_comment( $comment_ID, $comment ){
-        if( isset( $this->notifications[ $comment_ID ] ) ) {
-            unset( $this->notifications[ $comment_ID ] );
-            /**
-             * Delete the data from 
-             * notificationx_data ( options DB. )
-             */
+        if( ! empty( $this->notifications ) ) {
+            foreach( $this->notifications as $key => $notification ) {
+                if( isset( $notification['id'] ) && $notification['id'] === $comment_ID ) {
+                    unset( $this->notifications[ $key ] );
+                }
+            }
             $this->update_notifications( $this->type, $this->notifications );
         }
     }
