@@ -348,7 +348,7 @@ class NotificationX_Admin {
 		do_action( 'nx_post_columns_content', $column, $post_id );
 	}
 			
-	public static function notification_toggle( $status = '1', $post_id ){
+	public static function notification_toggle( $status = true, $post_id ){
 		$text           = __('Active', 'notificationx');
 		$img_active     = NOTIFICATIONX_ADMIN_URL . 'assets/img/active1.png';
 		$img_inactive   = NOTIFICATIONX_ADMIN_URL . 'assets/img/active0.png';
@@ -546,6 +546,7 @@ class NotificationX_Admin {
 			'post_type' => 'notificationx',
 			'post_status' => array('publish', 'trash', 'draft'),
 			'numberposts' => -1,
+			'posts_per_page' => -1,
 		));
 
 		$table_header = apply_filters( 'nx_admin_table_header', array(
