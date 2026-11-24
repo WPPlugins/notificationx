@@ -1,75 +1,116 @@
 <?php
 /**
- * @link              https://wpdeveloper.net
- * @since             1.0.0
- * @package           NotificationX
- *
- * @wordpress-plugin
  * Plugin Name:       NotificationX
- * Plugin URI:        https://wpdeveloper.net/NotificationX
+ * Plugin URI:        https://notificationx.com
  * Description:       Social Proof & Recent Sales Popup, Comment Notification, Subscription Notification, Notification Bar and many more.
- * Version:           1.2.5
+ * Version:           3.4.0
  * Author:            WPDeveloper
- * Author URI:        https://wpdeveloper.net
- * License:           GPL-2.0+
- * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
+ * Author URI:        https://wpdeveloper.com
+ * License:           GPL-3.0+
+ * License URI:       https://www.gnu.org/licenses/gpl-3.0.html
  * Text Domain:       notificationx
  * Domain Path:       /languages
+ *
+ * @package           NotificationX
+ * @link              https://wpdeveloper.com
+ * @since             1.0.0
  */
+
 /**
  * If this file is called directly, abort.
  */
 if ( ! defined( 'WPINC' ) ) {
-	die;
+    die;
 }
 /**
  * Defines CONSTANTS for Whole plugins.
  */
-define( 'NOTIFICATIONX_VERSION', '1.2.5' );
-define( 'NOTIFICATIONX_PLUGIN_URL', 'https://notificationx.com' );
-define( 'NOTIFICATIONX_URL', plugins_url( '/', __FILE__ ) );
-define( 'NOTIFICATIONX_ADMIN_URL', NOTIFICATIONX_URL . 'admin/' );
-define( 'NOTIFICATIONX_PUBLIC_URL', NOTIFICATIONX_URL . 'public/' );
 define( 'NOTIFICATIONX_FILE', __FILE__ );
+define( 'NOTIFICATIONX_VERSION', '3.4.0' );
+define( 'NOTIFICATIONX_URL', plugins_url( '/', __FILE__ ) );
+define( 'NOTIFICATIONX_PATH', plugin_dir_path( __FILE__ ) );
 define( 'NOTIFICATIONX_BASENAME', plugin_basename( __FILE__ ) );
-define( 'NOTIFICATIONX_ROOT_DIR_PATH', plugin_dir_path( __FILE__ ) );
-define( 'NOTIFICATIONX_ADMIN_DIR_PATH', NOTIFICATIONX_ROOT_DIR_PATH . 'admin/' );
-define( 'NOTIFICATIONX_PUBLIC_PATH', NOTIFICATIONX_ROOT_DIR_PATH . 'public/' );
-define( 'NOTIFICATIONX_EXT_DIR_PATH', NOTIFICATIONX_ROOT_DIR_PATH . 'extensions/' );
-/**
- * The code that runs during plugin activation.
- * This action is documented in includes/class-nx-activator.php
+
+define( 'NOTIFICATIONX_ASSETS', NOTIFICATIONX_URL . 'assets/' );
+define( 'NOTIFICATIONX_ASSETS_PATH', NOTIFICATIONX_PATH . 'assets/' );
+define( 'NOTIFICATIONX_DEV_ASSETS', NOTIFICATIONX_URL . 'nxbuild/' );
+define( 'NOTIFICATIONX_DEV_ASSETS_PATH', NOTIFICATIONX_PATH . 'nxbuild/' );
+define( 'NOTIFICATIONX_INCLUDES', NOTIFICATIONX_PATH . 'includes/' );
+
+
+define( 'NOTIFICATIONX_PLUGIN_URL', 'https://notificationx.com' );
+define( 'NOTIFICATIONX_ADMIN_URL', NOTIFICATIONX_ASSETS . 'admin/' );
+define( 'NOTIFICATIONX_PUBLIC_URL', NOTIFICATIONX_ASSETS . 'public/' );
+define( 'NOTIFICATIONX_COMMON_URL', NOTIFICATIONX_ASSETS . 'common/' );
+/*
+ * Verified Card add-on API version. Defined when free has the hooks an add-on
+ * needs to register its own vc themes: nx_vc_theme_keys (PHP) and
+ * nx_frontend_vc_slugs, nx_frontend_vc_card, nx_frontend_vc_compact_rows (JS).
+ * Bump it only for a breaking change. See docs/api/frontend-js-hooks.md.
  */
-function activate_notificationx() {
-	require_once NOTIFICATIONX_ROOT_DIR_PATH . 'includes/class-nx-activator.php';
-	NotificationX_Activator::activate();
+define( 'NOTIFICATIONX_VC_API', 1 );
+
+/**
+ * The Core Engine of the Plugin
+ */
+if ( ! class_exists( '\NotificationX\NotificationX' ) ) {
+    require_once NOTIFICATIONX_PATH . 'vendor/autoload.php';
+    if ( notificationx_is_plugin_active( 'notificationx-pro/notificationx-pro.php' ) ) {
+        add_action( 'admin_notices', 'notificationx_free_compatibility_notice' );
+        if ( file_exists( dirname( NOTIFICATIONX_PATH ) . '/notificationx-pro/notificationx-pro.php' ) ) {
+            require_once dirname( NOTIFICATIONX_PATH ) . '/notificationx-pro/notificationx-pro.php';
+        } else {
+            add_action('plugins_loaded', function() {
+                remove_action( 'admin_notices', 'notificationx_install_core_notice' );
+            });
+        }
+    }
+
+    function notificationx_activate() {
+        \NotificationX\NotificationX::get_instance()->activator();
+    }
+    /**
+     * Plugin Activator
+     */
+    register_activation_hook( NOTIFICATIONX_FILE, 'notificationx_activate' );
+    \NotificationX\NotificationX::get_instance();
 }
-/**
- * The code that runs during plugin deactivation.
- * This action is documented in includes/class-nx-deactivator.php
- */
-function deactivate_notificationx() {
-	require_once NOTIFICATIONX_ROOT_DIR_PATH . 'includes/class-nx-deactivator.php';
-	NotificationX_Deactivator::deactivate();
+
+function notificationx_free_compatibility_notice() {
+    if ( ! function_exists( 'get_plugins' ) ) {
+        require_once ABSPATH . 'wp-admin/includes/plugin.php';
+    }
+    $plugins = get_plugins();
+    if ( isset( $plugins['notificationx-pro/notificationx-pro.php']['Version'] ) && version_compare( $plugins['notificationx-pro/notificationx-pro.php']['Version'], '2.5.0', '>=' ) ) {
+        return;
+    }
+    ?>
+        <div class="notice notice-warning is-dismissible">
+            <p>
+            <?php
+            /* translators: %s: URL of the wp-admin plugins page */
+            echo wp_kses_post( sprintf( __( "<strong>Recommended: </strong> Seems like you haven't updated the NotificationX Pro version. Please make sure to update NotificationX Pro plugin from <a href='%s'><strong>wp-admin -> Plugins</strong></a>.", 'notificationx' ), esc_url( admin_url( 'plugins.php' ) ) ) ); ?></p>
+        </div>
+    <?php
 }
-register_activation_hook( __FILE__, 'activate_notificationx' );
-register_deactivation_hook( __FILE__, 'deactivate_notificationx' );
-/**
- * The core plugin class that is used to define internationalization,
- * admin-specific hooks, and public-facing site hooks.
- */
-require_once NOTIFICATIONX_ROOT_DIR_PATH . 'includes/class-nx.php';
-/**
- * Begins execution of the plugin.
- *
- * Since everything within the plugin is registered via hooks,
- * then kicking off the plugin from this point in the file does
- * not affect the page life cycle.
- *
- * @since    1.0.0
- */
-function run_NotificationX() {
-	$plugin = new NotificationX();
-	$plugin->run();
+
+
+function notificationx_is_plugin_active( $plugin ) {
+    return in_array( $plugin, (array) get_option( 'active_plugins', array() ), true ) || notificationx_is_plugin_active_for_network( $plugin );
 }
-run_NotificationX();
+
+function notificationx_is_plugin_active_for_network( $plugin ) {
+    if ( ! is_multisite() ) {
+        return false;
+    }
+
+    $plugins = get_site_option( 'active_sitewide_plugins' );
+    if ( isset( $plugins[ $plugin ] ) ) {
+        return true;
+    }
+
+    return false;
+}
+
+//declare compliance with WP Consent API
+add_filter( "wp_consent_api_registered_".NOTIFICATIONX_BASENAME, '__return_true' );
